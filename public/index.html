@@ -259,6 +259,53 @@
                     </div>
                 </div>
             </section>
+
+            <!-- Advanced Configuration -->
+            <section class="settings-section">
+                <h2>🔧 Advanced Configuration</h2>
+                <div class="advanced-config">
+                    <div class="config-group">
+                        <h3>Zoom Focus</h3>
+                        <div class="zoom-controls">
+                            <label for="zoom-focus">Zoom Level:</label>
+                            <input type="range" id="zoom-focus" min="0" max="1" step="0.1" value="0.5" disabled>
+                            <span id="zoom-value">0.5</span>
+                        </div>
+                    </div>
+                    
+                    <div class="config-group">
+                        <h3>Alarm Sensitivity</h3>
+                        <div class="sensitivity-controls">
+                            <label for="alarm-sensitivity">Sensitivity:</label>
+                            <input type="range" id="alarm-sensitivity" min="0" max="100" value="50" disabled>
+                            <span id="sensitivity-value">50</span>
+                        </div>
+                    </div>
+
+                    <div class="config-group">
+                        <h3>Collection Points</h3>
+                        <div class="collection-controls">
+                            <div class="collection-list" id="collection-list">
+                                <!-- Collection points will be loaded here -->
+                            </div>
+                            <div class="collection-actions">
+                                <input type="text" id="new-collection-name" placeholder="Collection point name" disabled>
+                                <button id="add-collection" disabled>Add Point</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="config-group">
+                        <h3>WiFi Configuration</h3>
+                        <div class="wifi-controls">
+                            <button id="scan-wifi" disabled>Scan Networks</button>
+                            <div class="wifi-list" id="wifi-list">
+                                <!-- WiFi networks will be loaded here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
         </main>
     </div>
 

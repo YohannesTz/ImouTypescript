@@ -413,6 +413,171 @@ export interface FillLightSensitivityResponse {
   sensitivity: number;
 }
 
+// Alarm Configuration types
+export interface AlarmPlanRule {
+  period: string;
+  enable: boolean;
+  beginTime: string;
+  endTime: string;
+}
+
+export interface AlarmPlanResponse {
+  channelId: string;
+  rules: AlarmPlanRule[];
+}
+
+export interface AlarmPlanParams {
+  deviceId: string;
+  channelId: string;
+  rules: AlarmPlanRule[];
+}
+
+export interface AlarmParamResponse {
+  row: number;
+  column: number;
+  sensitive: number;
+  threshold: number;
+  region: string;
+}
+
+export interface AlarmSensitivityParams {
+  deviceId: string;
+  channelId: string;
+  sensitive: number;
+}
+
+export interface AlarmRegionParams {
+  deviceId: string;
+  channelId: string;
+  region: string;
+}
+
+// Collection Point types
+export interface CollectionPoint {
+  name: string;
+}
+
+export interface CollectionResponse {
+  collections: CollectionPoint[];
+}
+
+export interface CollectionParams {
+  deviceId: string;
+  channelId: string;
+  name: string;
+}
+
+export interface CollectionTurnParams {
+  deviceId: string;
+  channelId: string;
+  name: string;
+}
+
+// Cruise Configuration types
+export interface CruisePlan {
+  enable: boolean;
+  beginTime: string;
+  endTime: string;
+  period: string;
+}
+
+export interface CruiseResponse {
+  plans: CruisePlan[];
+}
+
+export interface CruiseParams {
+  deviceId: string;
+  channelId: string;
+  plans: CruisePlan[];
+}
+
+// Zoom Focus types
+export interface ZoomFocusChannel {
+  channelId: string;
+  zoomFocus: string;
+}
+
+export interface ZoomFocusResponse {
+  channels: ZoomFocusChannel[];
+}
+
+export interface ZoomFocusParams {
+  deviceId: string;
+  channelId: string;
+  zoomFocus: string;
+}
+
+// WiFi Configuration types
+export interface WiFiNetwork {
+  ssid: string;
+  bssid: string;
+  linkStatus: number;
+  auth: string;
+  intensity: number;
+}
+
+export interface WiFiAroundResponse {
+  enable: boolean;
+  wLan: WiFiNetwork[];
+}
+
+export interface WiFiControlParams {
+  deviceId: string;
+  ssid: string;
+  password?: string;
+}
+
+export interface CurrentWiFiResponse {
+  ssid: string;
+  bssid: string;
+  linkStatus: number;
+  auth: string;
+  intensity: number;
+}
+
+// Timezone Configuration types
+export interface TimeZoneParams {
+  deviceId: string;
+  areaIndex: string;
+  timeZone: string;
+  beginSunTime?: string;
+  endSunTime?: string;
+}
+
+export interface TimeZoneResponse {
+  areaIndex: string;
+  timeZone: string;
+  beginSunTime?: string;
+  endSunTime?: string;
+}
+
+// Local Recording types
+export interface LocalRecordPlanRule {
+  beginTime: string;
+  endTime: string;
+  period: string;
+}
+
+export interface LocalRecordPlanResponse {
+  rules: LocalRecordPlanRule[];
+}
+
+export interface LocalRecordPlanParams {
+  deviceId: string;
+  channelId: string;
+  rules: LocalRecordPlanRule[];
+}
+
+export interface LocalRecordStreamResponse {
+  streamType: string;
+}
+
+export interface LocalRecordStreamParams {
+  deviceId: string;
+  channelId: string;
+  streamType: string;
+}
+
 // Configuration types
 export interface ImouClientConfig {
   appId: string;

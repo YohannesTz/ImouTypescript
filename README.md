@@ -488,14 +488,21 @@ The package includes a complete web-based control panel for managing your Imou d
 
 ### Features
 - **Device Management**: Add, remove, and select devices through an intuitive interface
-- **Live Preview**: View real-time camera feeds
+- **Live Preview**: View real-time camera feeds with KitToken integration
 - **PTZ Controls**: Pan, tilt, and zoom with on-screen controls
 - **Recording**: Start/stop local recordings with FFmpeg integration
 - **Snapshots**: Capture and save still images
 - **Device Storage**: Monitor SD card status, usage, and format storage with visual progress bars
 - **Message Configuration**: Set up webhook notifications for device events (alarm, device status, face analysis)
 - **Device Settings**: Configure night vision modes, motion detection, camera status, and more
-- **Advanced Configuration**: OSD settings, frame reverse, fill light sensitivity
+- **Advanced Configuration**: 
+  - Zoom focus control with real-time adjustment
+  - Alarm sensitivity and detection region configuration
+  - Collection points management (create, delete, navigate to preset positions)
+  - WiFi network scanning and connection management
+  - OSD settings, frame reverse, fill light sensitivity
+  - Timezone and daylight saving time configuration
+  - Local recording plans and stream quality settings
 - **File Management**: Browse and download recorded videos and snapshots
 
 ### Access the Web Interface
@@ -534,6 +541,23 @@ The server now includes comprehensive device configuration endpoints:
 - `POST /api/devices/:deviceId/channels/:channelId/motion-detection` - Set motion detection
 - `GET /api/devices/:deviceId/channels/:channelId/camera-status` - Get camera status
 - `POST /api/devices/:deviceId/channels/:channelId/camera-status` - Set camera status
+
+**Advanced Configuration:**
+- `GET /api/devices/:deviceId/zoom-focus` - Get zoom focus level
+- `POST /api/devices/:deviceId/channels/:channelId/zoom-focus` - Set zoom focus level
+- `GET /api/devices/:deviceId/channels/:channelId/alarm-plan` - Get alarm schedule plan
+- `POST /api/devices/:deviceId/channels/:channelId/alarm-plan` - Set alarm schedule plan
+- `GET /api/devices/:deviceId/channels/:channelId/alarm-param` - Get alarm parameters
+- `POST /api/devices/:deviceId/channels/:channelId/alarm-sensitivity` - Set alarm sensitivity
+- `GET /api/devices/:deviceId/channels/:channelId/collections` - Get collection points
+- `POST /api/devices/:deviceId/channels/:channelId/collections` - Create collection point
+- `DELETE /api/devices/:deviceId/channels/:channelId/collections/:name` - Delete collection point
+- `POST /api/devices/:deviceId/channels/:channelId/collections/:name/turn` - Turn to collection point
+
+**WiFi Configuration:**
+- `GET /api/devices/:deviceId/wifi-around` - Scan WiFi networks around device
+- `POST /api/devices/:deviceId/wifi-control` - Connect device to WiFi network
+- `GET /api/devices/:deviceId/wifi-current` - Get current WiFi connection
 
 ## Examples
 

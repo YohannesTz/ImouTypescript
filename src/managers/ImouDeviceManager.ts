@@ -30,7 +30,28 @@ import {
   FrameReverseParams,
   FrameReverseResponse,
   FillLightSensitivityParams,
-  FillLightSensitivityResponse
+  FillLightSensitivityResponse,
+  ZoomFocusResponse,
+  ZoomFocusParams,
+  AlarmPlanResponse,
+  AlarmPlanParams,
+  AlarmParamResponse,
+  AlarmSensitivityParams,
+  AlarmRegionParams,
+  CollectionResponse,
+  CollectionParams,
+  CollectionTurnParams,
+  CruiseResponse,
+  CruiseParams,
+  WiFiAroundResponse,
+  WiFiControlParams,
+  CurrentWiFiResponse,
+  TimeZoneParams,
+  TimeZoneResponse,
+  LocalRecordPlanResponse,
+  LocalRecordPlanParams,
+  LocalRecordStreamResponse,
+  LocalRecordStreamParams
 } from '../types';
 import {
   API_ENDPOINTS,
@@ -678,6 +699,434 @@ export class ImouDeviceManager {
 
     await this.apiClient.requestApi(
       API_ENDPOINTS.SET_DEVICE_STATUS,
+      requestParams
+    );
+  }
+
+  // === ZOOM FOCUS METHODS ===
+
+  /**
+   * Get device zoom focus
+   */
+  async getZoomFocus(deviceId: string): Promise<ZoomFocusResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: deviceId
+    };
+
+    return this.apiClient.requestApi<ZoomFocusResponse>(
+      API_ENDPOINTS.GET_ZOOM_FOCUS,
+      requestParams
+    );
+  }
+
+  /**
+   * Set device zoom focus
+   */
+  async setZoomFocus(params: ZoomFocusParams): Promise<void> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: params.channelId,
+      zoomFocus: params.zoomFocus
+    };
+
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.SET_ZOOM_FOCUS,
+      requestParams
+    );
+  }
+
+  // === ALARM CONFIGURATION METHODS ===
+
+  /**
+   * Get device alarm plan
+   */
+  async getDeviceAlarmPlan(deviceId: string, channelId: string): Promise<AlarmPlanResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: channelId
+    };
+
+    return this.apiClient.requestApi<AlarmPlanResponse>(
+      API_ENDPOINTS.GET_DEVICE_ALARM_PLAN,
+      requestParams
+    );
+  }
+
+  /**
+   * Set device alarm plan
+   */
+  async setDeviceAlarmPlan(params: AlarmPlanParams): Promise<void> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: params.channelId,
+      rules: params.rules
+    };
+
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.SET_DEVICE_ALARM_PLAN,
+      requestParams
+    );
+  }
+
+  /**
+   * Get device alarm parameters
+   */
+  async getDeviceAlarmParam(deviceId: string, channelId: string): Promise<AlarmParamResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: channelId
+    };
+
+    return this.apiClient.requestApi<AlarmParamResponse>(
+      API_ENDPOINTS.GET_DEVICE_ALARM_PARAM,
+      requestParams
+    );
+  }
+
+  /**
+   * Set device alarm sensitivity
+   */
+  async setDeviceAlarmSensitivity(params: AlarmSensitivityParams): Promise<void> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: params.channelId,
+      sensitive: params.sensitive
+    };
+
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.SET_DEVICE_ALARM_SENSITIVITY,
+      requestParams
+    );
+  }
+
+  /**
+   * Set device alarm region
+   */
+  async setDeviceAlarmRegion(params: AlarmRegionParams): Promise<void> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: params.channelId,
+      region: params.region
+    };
+
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.SET_DEVICE_ALARM_REGION,
+      requestParams
+    );
+  }
+
+  // === COLLECTION POINT METHODS ===
+
+  /**
+   * Get collection points
+   */
+  async getCollection(deviceId: string, channelId: string): Promise<CollectionResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: channelId
+    };
+
+    return this.apiClient.requestApi<CollectionResponse>(
+      API_ENDPOINTS.GET_COLLECTION,
+      requestParams
+    );
+  }
+
+  /**
+   * Set collection point
+   */
+  async setCollection(params: CollectionParams): Promise<void> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: params.channelId,
+      name: params.name
+    };
+
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.SET_COLLECTION,
+      requestParams
+    );
+  }
+
+  /**
+   * Delete collection point
+   */
+  async deleteCollection(params: CollectionParams): Promise<void> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: params.channelId,
+      name: params.name
+    };
+
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.DELETE_COLLECTION,
+      requestParams
+    );
+  }
+
+  /**
+   * Modify collection point
+   */
+  async modifyCollection(params: CollectionParams & { newName: string }): Promise<void> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: params.channelId,
+      name: params.name,
+      newName: params.newName
+    };
+
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.MODIFY_COLLECTION,
+      requestParams
+    );
+  }
+
+  /**
+   * Turn to collection point
+   */
+  async turnCollection(params: CollectionTurnParams): Promise<void> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: params.channelId,
+      name: params.name
+    };
+
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.TURN_COLLECTION,
+      requestParams
+    );
+  }
+
+  // === CRUISE CONFIGURATION METHODS ===
+
+  /**
+   * Get time cruise plan
+   */
+  async getTimeCruisePlan(deviceId: string, channelId: string): Promise<CruiseResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: channelId
+    };
+
+    return this.apiClient.requestApi<CruiseResponse>(
+      API_ENDPOINTS.GET_TIME_CRUISE_PLAN,
+      requestParams
+    );
+  }
+
+  /**
+   * Set time cruise plan
+   */
+  async setTimeCruisePlan(params: CruiseParams): Promise<void> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: params.channelId,
+      plans: params.plans
+    };
+
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.SET_TIME_CRUISE_PLAN,
+      requestParams
+    );
+  }
+
+  // === WIFI CONFIGURATION METHODS ===
+
+  /**
+   * Get WiFi networks around device
+   */
+  async getWiFiAround(deviceId: string): Promise<WiFiAroundResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: deviceId
+    };
+
+    return this.apiClient.requestApi<WiFiAroundResponse>(
+      API_ENDPOINTS.WIFI_AROUND,
+      requestParams
+    );
+  }
+
+  /**
+   * Control device WiFi connection
+   */
+  async controlDeviceWiFi(params: WiFiControlParams): Promise<void> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      ssid: params.ssid,
+      ...(params.password && { password: params.password })
+    };
+
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.CONTROL_DEVICE_WIFI,
+      requestParams
+    );
+  }
+
+  /**
+   * Get current device WiFi
+   */
+  async getCurrentDeviceWiFi(deviceId: string): Promise<CurrentWiFiResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: deviceId
+    };
+
+    return this.apiClient.requestApi<CurrentWiFiResponse>(
+      API_ENDPOINTS.CURRENT_DEVICE_WIFI,
+      requestParams
+    );
+  }
+
+  // === TIMEZONE CONFIGURATION METHODS ===
+
+  /**
+   * Set device timezone by day
+   */
+  async setTimeZoneByDay(params: TimeZoneParams): Promise<void> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      areaIndex: params.areaIndex,
+      timeZone: params.timeZone,
+      ...(params.beginSunTime && { beginSunTime: params.beginSunTime }),
+      ...(params.endSunTime && { endSunTime: params.endSunTime })
+    };
+
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.TIME_ZONE_CONFIG_BY_DAY,
+      requestParams
+    );
+  }
+
+  /**
+   * Set device timezone by week
+   */
+  async setTimeZoneByWeek(params: TimeZoneParams): Promise<void> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      areaIndex: params.areaIndex,
+      timeZone: params.timeZone,
+      ...(params.beginSunTime && { beginSunTime: params.beginSunTime }),
+      ...(params.endSunTime && { endSunTime: params.endSunTime })
+    };
+
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.TIME_ZONE_CONFIG_BY_WEEK,
+      requestParams
+    );
+  }
+
+  /**
+   * Get device timezone by day
+   */
+  async getTimeZoneByDay(deviceId: string): Promise<TimeZoneResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: deviceId
+    };
+
+    return this.apiClient.requestApi<TimeZoneResponse>(
+      API_ENDPOINTS.TIME_ZONE_QUERY_BY_DAY,
+      requestParams
+    );
+  }
+
+  /**
+   * Get device timezone by week
+   */
+  async getTimeZoneByWeek(deviceId: string): Promise<TimeZoneResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: deviceId
+    };
+
+    return this.apiClient.requestApi<TimeZoneResponse>(
+      API_ENDPOINTS.TIME_ZONE_QUERY_BY_WEEK,
+      requestParams
+    );
+  }
+
+  // === LOCAL RECORDING CONFIGURATION METHODS ===
+
+  /**
+   * Set local record plan rules
+   */
+  async setLocalRecordPlanRules(params: LocalRecordPlanParams): Promise<void> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: params.channelId,
+      rules: params.rules
+    };
+
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.SET_LOCAL_RECORD_PLAN_RULES,
+      requestParams
+    );
+  }
+
+  /**
+   * Query local record plan
+   */
+  async queryLocalRecordPlan(deviceId: string, channelId: string): Promise<LocalRecordPlanResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: channelId
+    };
+
+    return this.apiClient.requestApi<LocalRecordPlanResponse>(
+      API_ENDPOINTS.QUERY_LOCAL_RECORD_PLAN,
+      requestParams
+    );
+  }
+
+  /**
+   * Set local record stream
+   */
+  async setLocalRecordStream(params: LocalRecordStreamParams): Promise<void> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: params.channelId,
+      streamType: params.streamType
+    };
+
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.SET_LOCAL_RECORD_STREAM,
+      requestParams
+    );
+  }
+
+  /**
+   * Query local record stream
+   */
+  async queryLocalRecordStream(deviceId: string, channelId: string): Promise<LocalRecordStreamResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: channelId
+    };
+
+    return this.apiClient.requestApi<LocalRecordStreamResponse>(
+      API_ENDPOINTS.QUERY_LOCAL_RECORD_STREAM,
       requestParams
     );
   }

@@ -28,6 +28,36 @@ export const API_ENDPOINTS = {
   SET_FRAME_REVERSE_STATUS: '/openapi/modifyFrameReverseStatus',
   GET_FILL_LIGHT_SENSITIVITY: '/openapi/getFillLightSensitivity',
   SET_FILL_LIGHT_SENSITIVITY: '/openapi/setFillLightSensitivity',
+  GET_ZOOM_FOCUS: '/openapi/getZoomFocus',
+  SET_ZOOM_FOCUS: '/openapi/setZoomFocus',
+
+  // Alarm Configuration
+  GET_DEVICE_ALARM_PLAN: '/openapi/deviceAlarmPlan',
+  SET_DEVICE_ALARM_PLAN: '/openapi/modifyDeviceAlarmPlan',
+  SET_DEVICE_ALARM_SENSITIVITY: '/openapi/setDeviceAlarmSensitivity',
+  SET_DEVICE_ALARM_REGION: '/openapi/setDeviceAlarmRegion',
+
+  // Collection Points
+  GET_COLLECTION: '/openapi/getCollection',
+  SET_COLLECTION: '/openapi/setCollection',
+  DELETE_COLLECTION: '/openapi/deleteCollection',
+  MODIFY_COLLECTION: '/openapi/modifyCollection',
+  TURN_COLLECTION: '/openapi/turnCollection',
+
+  // Cruise Configuration
+  GET_TIME_CRUISE_PLAN: '/openapi/getTimeCruisePlan',
+  SET_TIME_CRUISE_PLAN: '/openapi/setTimeCruisePlan',
+
+  // WiFi Configuration
+  WIFI_AROUND: '/openapi/wifiAround',
+  CONTROL_DEVICE_WIFI: '/openapi/controlDeviceWifi',
+  CURRENT_DEVICE_WIFI: '/openapi/currentDeviceWifi',
+
+  // Timezone Configuration
+  TIME_ZONE_CONFIG_BY_DAY: '/openapi/timeZoneConfigByDay',
+  TIME_ZONE_CONFIG_BY_WEEK: '/openapi/timeZoneConfigByWeek',
+  TIME_ZONE_QUERY_BY_DAY: '/openapi/timeZoneQueryByDay',
+  TIME_ZONE_QUERY_BY_WEEK: '/openapi/timeZoneQueryByWeek',
   
   // Live Streaming
   BIND_DEVICE_LIVE: '/openapi/bindDeviceLive',

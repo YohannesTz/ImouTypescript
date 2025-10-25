@@ -419,6 +419,166 @@ app.post('/api/devices/:deviceId/channels/:channelId/camera-status', async (req,
   }
 });
 
+// === ZOOM FOCUS ENDPOINTS ===
+
+// Get zoom focus
+app.get('/api/devices/:deviceId/zoom-focus', async (req, res) => {
+  try {
+    const { deviceId } = req.params;
+    const zoomFocus = await imouClient.deviceManager.getZoomFocus(deviceId);
+    
+    res.json({
+      success: true,
+      zoomFocus
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// Set zoom focus
+app.post('/api/devices/:deviceId/channels/:channelId/zoom-focus', async (req, res) => {
+  try {
+    const { deviceId, channelId } = req.params;
+    const { zoomFocus } = req.body;
+    
+    await imouClient.deviceManager.setZoomFocus({ deviceId, channelId, zoomFocus });
+    
+    res.json({
+      success: true,
+      message: 'Zoom focus updated'
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// === ALARM CONFIGURATION ENDPOINTS ===
+
+// Get alarm plan
+app.get('/api/devices/:deviceId/channels/:channelId/alarm-plan', async (req, res) => {
+  try {
+    const { deviceId, channelId } = req.params;
+    const alarmPlan = await imouClient.deviceManager.getDeviceAlarmPlan(deviceId, channelId);
+    
+    res.json({
+      success: true,
+      alarmPlan
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// Set alarm plan
+app.post('/api/devices/:deviceId/channels/:channelId/alarm-plan', async (req, res) => {
+  try {
+    const { deviceId, channelId } = req.params;
+    const { rules } = req.body;
+    
+    await imouClient.deviceManager.setDeviceAlarmPlan({ deviceId, channelId, rules });
+    
+    res.json({
+      success: true,
+      message: 'Alarm plan updated'
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// Get alarm parameters
+app.get('/api/devices/:deviceId/channels/:channelId/alarm-param', async (req, res) => {
+  try {
+    const { deviceId, channelId } = req.params;
+    const alarmParam = await imouClient.deviceManager.getDeviceAlarmParam(deviceId, channelId);
+    
+    res.json({
+      success: true,
+      alarmParam
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// Set alarm sensitivity
+app.post('/api/devices/:deviceId/channels/:channelId/alarm-sensitivity', async (req, res) => {
+  try {
+    const { deviceId, channelId } = req.params;
+    const { sensitive } = req.body;
+    
+    await imouClient.deviceManager.setDeviceAlarmSensitivity({ deviceId, channelId, sensitive });
+    
+    res.json({
+      success: true,
+      message: 'Alarm sensitivity updated'
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// === COLLECTION POINT ENDPOINTS ===
+
+// Get collection points
+app.get('/api/devices/:deviceId/channels/:channelId/collections', async (req, res) => {
+  try {
+    const { deviceId, channelId } = req.params;
+    const collections = await imouClient.deviceManager.getCollection(deviceId, channelId);
+    
+    res.json({
+      success: true,
+      collections
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// Set collection point
+app.post('/api/devices/:deviceId/channels/:channelId/collections', async (req, res) => {
+  try {
+    const { deviceId, channelId } = req.params;
+    const { name } = req.body;
+    
+    await imouClient.deviceManager.setCollection({ deviceId, channelId, name });
+    
+    res.json({
+      success: true,
+      message: 'Collection point created'
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// === WIFI CONFIGURATION ENDPOINTS ===
+
+// Get WiFi networks around device
+app.get('/api/devices/:deviceId/wifi-around', async (req, res) => {
+  try {
+    const { deviceId } = req.params;
+    const wifiNetworks = await imouClient.deviceManager.getWiFiAround(deviceId);
+    
+    res.json({
+      success: true,
+      wifiNetworks
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
 // Set night vision mode
 app.post('/api/devices/:deviceId/channels/:channelId/night-vision', async (req, res) => {
   try {
@@ -1071,6 +1231,15 @@ app.listen(PORT, () => {
   console.log('  POST /api/devices/:deviceId/channels/:channelId/motion-detection - Set motion detection');
   console.log('  GET  /api/devices/:deviceId/channels/:channelId/camera-status - Get camera status');
   console.log('  POST /api/devices/:deviceId/channels/:channelId/camera-status - Set camera status');
+  console.log('  GET  /api/devices/:deviceId/zoom-focus - Get zoom focus');
+  console.log('  POST /api/devices/:deviceId/channels/:channelId/zoom-focus - Set zoom focus');
+  console.log('  GET  /api/devices/:deviceId/channels/:channelId/alarm-plan - Get alarm plan');
+  console.log('  POST /api/devices/:deviceId/channels/:channelId/alarm-plan - Set alarm plan');
+  console.log('  GET  /api/devices/:deviceId/channels/:channelId/alarm-param - Get alarm parameters');
+  console.log('  POST /api/devices/:deviceId/channels/:channelId/alarm-sensitivity - Set alarm sensitivity');
+  console.log('  GET  /api/devices/:deviceId/channels/:channelId/collections - Get collection points');
+  console.log('  POST /api/devices/:deviceId/channels/:channelId/collections - Create collection point');
+  console.log('  GET  /api/devices/:deviceId/wifi-around - Get WiFi networks');
   console.log('  GET  /api/devices/:deviceId/channels/:channelId/recordings - Get recordings');
   console.log('  POST /api/devices/:deviceId/channels/:channelId/recordings/:recordId/download - Download recording');
   console.log('  POST /api/devices/:deviceId/channels/:channelId/recordings/batch-download - Batch download');

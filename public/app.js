@@ -58,6 +58,14 @@ class ImouControlPanel {
         document.getElementById('motion-detection').addEventListener('change', (e) => this.setMotionDetection(e.target.checked));
         document.getElementById('camera-enabled').addEventListener('change', (e) => this.setCameraStatus(e.target.checked));
 
+        // Advanced configuration
+        document.getElementById('zoom-focus').addEventListener('input', (e) => this.updateZoomValue(e.target.value));
+        document.getElementById('zoom-focus').addEventListener('change', (e) => this.setZoomFocus(e.target.value));
+        document.getElementById('alarm-sensitivity').addEventListener('input', (e) => this.updateSensitivityValue(e.target.value));
+        document.getElementById('alarm-sensitivity').addEventListener('change', (e) => this.setAlarmSensitivity(e.target.value));
+        document.getElementById('add-collection').addEventListener('click', () => this.addCollectionPoint());
+        document.getElementById('scan-wifi').addEventListener('click', () => this.scanWiFiNetworks());
+
         // Add device modal events
         document.getElementById('close-modal').addEventListener('click', () => this.hideAddDeviceModal());
         document.getElementById('cancel-add').addEventListener('click', () => this.hideAddDeviceModal());
@@ -216,6 +224,13 @@ class ImouControlPanel {
         document.getElementById('night-vision').disabled = false;
         document.getElementById('motion-detection').disabled = false;
         document.getElementById('camera-enabled').disabled = false;
+
+        // Enable advanced configuration
+        document.getElementById('zoom-focus').disabled = false;
+        document.getElementById('alarm-sensitivity').disabled = false;
+        document.getElementById('new-collection-name').disabled = false;
+        document.getElementById('add-collection').disabled = false;
+        document.getElementById('scan-wifi').disabled = false;
     }
 
     disableControls() {
@@ -643,8 +658,308 @@ class ImouControlPanel {
                 document.getElementById('camera-enabled').checked = cameraData.status.enable || false;
             }
 
+            // Load zoom focus
+            this.loadZoomFocus();
+
+            // Load alarm parameters
+            this.loadAlarmParameters();
+
+            // Load collection points
+            this.loadCollectionPoints();
+
         } catch (error) {
             console.error('Error loading device settings:', error);
+        }
+    }
+
+    // === ZOOM FOCUS METHODS ===
+
+    async loadZoomFocus() {
+        if (!this.selectedDevice) return;
+
+        try {
+            const response = await fetch(`${this.apiBase}/devices/${this.selectedDevice.deviceId}/zoom-focus`);
+            const data = await response.json();
+            
+            if (data.success && data.zoomFocus.channels.length > 0) {
+                const zoomValue = parseFloat(data.zoomFocus.channels[0].zoomFocus);
+                document.getElementById('zoom-focus').value = zoomValue;
+                document.getElementById('zoom-value').textContent = zoomValue.toFixed(1);
+            }
+        } catch (error) {
+            console.error('Error loading zoom focus:', error);
+        }
+    }
+
+    updateZoomValue(value) {
+        document.getElementById('zoom-value').textContent = parseFloat(value).toFixed(1);
+    }
+
+    async setZoomFocus(value) {
+        if (!this.selectedDevice || !this.selectedChannel) return;
+
+        try {
+            const response = await fetch(`${this.apiBase}/devices/${this.selectedDevice.deviceId}/channels/${this.selectedChannel.channelId}/zoom-focus`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ zoomFocus: value })
+            });
+
+            const data = await response.json();
+            
+            if (data.success) {
+                this.showSuccess('Zoom focus updated');
+            } else {
+                this.showError(`Failed to update zoom focus: ${data.error}`);
+            }
+        } catch (error) {
+            console.error('Error setting zoom focus:', error);
+            this.showError('Error setting zoom focus');
+        }
+    }
+
+    // === ALARM CONFIGURATION METHODS ===
+
+    async loadAlarmParameters() {
+        if (!this.selectedDevice || !this.selectedChannel) return;
+
+        try {
+            const response = await fetch(`${this.apiBase}/devices/${this.selectedDevice.deviceId}/channels/${this.selectedChannel.channelId}/alarm-param`);
+            const data = await response.json();
+            
+            if (data.success) {
+                document.getElementById('alarm-sensitivity').value = data.alarmParam.sensitive;
+                document.getElementById('sensitivity-value').textContent = data.alarmParam.sensitive;
+            }
+        } catch (error) {
+            console.error('Error loading alarm parameters:', error);
+        }
+    }
+
+    updateSensitivityValue(value) {
+        document.getElementById('sensitivity-value').textContent = value;
+    }
+
+    async setAlarmSensitivity(value) {
+        if (!this.selectedDevice || !this.selectedChannel) return;
+
+        try {
+            const response = await fetch(`${this.apiBase}/devices/${this.selectedDevice.deviceId}/channels/${this.selectedChannel.channelId}/alarm-sensitivity`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ sensitive: parseInt(value) })
+            });
+
+            const data = await response.json();
+            
+            if (data.success) {
+                this.showSuccess('Alarm sensitivity updated');
+            } else {
+                this.showError(`Failed to update alarm sensitivity: ${data.error}`);
+            }
+        } catch (error) {
+            console.error('Error setting alarm sensitivity:', error);
+            this.showError('Error setting alarm sensitivity');
+        }
+    }
+
+    // === COLLECTION POINT METHODS ===
+
+    async loadCollectionPoints() {
+        if (!this.selectedDevice || !this.selectedChannel) return;
+
+        try {
+            const response = await fetch(`${this.apiBase}/devices/${this.selectedDevice.deviceId}/channels/${this.selectedChannel.channelId}/collections`);
+            const data = await response.json();
+            
+            if (data.success) {
+                this.displayCollectionPoints(data.collections.collections || []);
+            }
+        } catch (error) {
+            console.error('Error loading collection points:', error);
+        }
+    }
+
+    displayCollectionPoints(collections) {
+        const container = document.getElementById('collection-list');
+        container.innerHTML = '';
+
+        if (collections.length === 0) {
+            container.innerHTML = '<p class="no-collections">No collection points configured</p>';
+            return;
+        }
+
+        collections.forEach(collection => {
+            const item = document.createElement('div');
+            item.className = 'collection-item';
+            item.innerHTML = `
+                <span class="collection-name">${collection.name}</span>
+                <div class="collection-actions">
+                    <button onclick="app.turnToCollection('${collection.name}')" class="btn-turn">Turn To</button>
+                    <button onclick="app.deleteCollectionPoint('${collection.name}')" class="btn-delete">Delete</button>
+                </div>
+            `;
+            container.appendChild(item);
+        });
+    }
+
+    async addCollectionPoint() {
+        const nameInput = document.getElementById('new-collection-name');
+        const name = nameInput.value.trim();
+        
+        if (!name) {
+            this.showError('Please enter a collection point name');
+            return;
+        }
+
+        if (!this.selectedDevice || !this.selectedChannel) return;
+
+        try {
+            const response = await fetch(`${this.apiBase}/devices/${this.selectedDevice.deviceId}/channels/${this.selectedChannel.channelId}/collections`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name })
+            });
+
+            const data = await response.json();
+            
+            if (data.success) {
+                this.showSuccess('Collection point created');
+                nameInput.value = '';
+                this.loadCollectionPoints();
+            } else {
+                this.showError(`Failed to create collection point: ${data.error}`);
+            }
+        } catch (error) {
+            console.error('Error creating collection point:', error);
+            this.showError('Error creating collection point');
+        }
+    }
+
+    async turnToCollection(name) {
+        if (!this.selectedDevice || !this.selectedChannel) return;
+
+        try {
+            const response = await fetch(`${this.apiBase}/devices/${this.selectedDevice.deviceId}/channels/${this.selectedChannel.channelId}/collections/${encodeURIComponent(name)}/turn`, {
+                method: 'POST'
+            });
+
+            const data = await response.json();
+            
+            if (data.success) {
+                this.showSuccess(`Turned to collection point: ${name}`);
+            } else {
+                this.showError(`Failed to turn to collection point: ${data.error}`);
+            }
+        } catch (error) {
+            console.error('Error turning to collection point:', error);
+            this.showError('Error turning to collection point');
+        }
+    }
+
+    async deleteCollectionPoint(name) {
+        if (!confirm(`Are you sure you want to delete collection point "${name}"?`)) {
+            return;
+        }
+
+        if (!this.selectedDevice || !this.selectedChannel) return;
+
+        try {
+            const response = await fetch(`${this.apiBase}/devices/${this.selectedDevice.deviceId}/channels/${this.selectedChannel.channelId}/collections/${encodeURIComponent(name)}`, {
+                method: 'DELETE'
+            });
+
+            const data = await response.json();
+            
+            if (data.success) {
+                this.showSuccess('Collection point deleted');
+                this.loadCollectionPoints();
+            } else {
+                this.showError(`Failed to delete collection point: ${data.error}`);
+            }
+        } catch (error) {
+            console.error('Error deleting collection point:', error);
+            this.showError('Error deleting collection point');
+        }
+    }
+
+    // === WIFI CONFIGURATION METHODS ===
+
+    async scanWiFiNetworks() {
+        if (!this.selectedDevice) return;
+
+        try {
+            const response = await fetch(`${this.apiBase}/devices/${this.selectedDevice.deviceId}/wifi-around`);
+            const data = await response.json();
+            
+            if (data.success) {
+                this.displayWiFiNetworks(data.wifiNetworks.wLan || []);
+            } else {
+                this.showError(`Failed to scan WiFi networks: ${data.error}`);
+            }
+        } catch (error) {
+            console.error('Error scanning WiFi networks:', error);
+            this.showError('Error scanning WiFi networks');
+        }
+    }
+
+    displayWiFiNetworks(networks) {
+        const container = document.getElementById('wifi-list');
+        container.innerHTML = '';
+
+        if (networks.length === 0) {
+            container.innerHTML = '<p class="no-wifi">No WiFi networks found</p>';
+            return;
+        }
+
+        networks.forEach(network => {
+            const item = document.createElement('div');
+            item.className = `wifi-item ${network.linkStatus === 2 ? 'connected' : ''}`;
+            
+            const strengthBars = '●'.repeat(network.intensity) + '○'.repeat(5 - network.intensity);
+            const statusText = network.linkStatus === 2 ? 'Connected' : 
+                              network.linkStatus === 1 ? 'Connecting' : 'Available';
+            
+            item.innerHTML = `
+                <div class="wifi-info">
+                    <div class="wifi-ssid">${network.ssid}</div>
+                    <div class="wifi-details">
+                        <span class="wifi-auth">${network.auth}</span>
+                        <span class="wifi-strength">${strengthBars}</span>
+                        <span class="wifi-status">${statusText}</span>
+                    </div>
+                </div>
+                ${network.linkStatus !== 2 ? `<button onclick="app.connectToWiFi('${network.ssid}')" class="btn-connect">Connect</button>` : ''}
+            `;
+            container.appendChild(item);
+        });
+    }
+
+    async connectToWiFi(ssid) {
+        const password = prompt(`Enter password for "${ssid}":`);
+        if (password === null) return;
+
+        if (!this.selectedDevice) return;
+
+        try {
+            const response = await fetch(`${this.apiBase}/devices/${this.selectedDevice.deviceId}/wifi-control`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ssid, password })
+            });
+
+            const data = await response.json();
+            
+            if (data.success) {
+                this.showSuccess(`Connecting to ${ssid}...`);
+                // Refresh the list after a delay
+                setTimeout(() => this.scanWiFiNetworks(), 3000);
+            } else {
+                this.showError(`Failed to connect to WiFi: ${data.error}`);
+            }
+        } catch (error) {
+            console.error('Error connecting to WiFi:', error);
+            this.showError('Error connecting to WiFi');
         }
     }
 
