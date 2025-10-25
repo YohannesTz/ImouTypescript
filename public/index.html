@@ -6,6 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Imou Camera Control Panel</title>
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="imou-player.css">
+    <script src="imou-player.js"></script>
 </head>
 
 <body>
@@ -27,9 +29,58 @@
                         <option value="">Select a device...</option>
                     </select>
                     <button id="refresh-devices" class="btn btn-primary">🔄 Refresh</button>
+                    <button id="add-device-btn" class="btn btn-success">➕ Add Device</button>
                 </div>
                 <div id="device-info" class="device-info hidden"></div>
             </section>
+
+            <!-- Add Device Modal -->
+            <div id="add-device-modal" class="modal hidden">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h3>➕ Add New Device</h3>
+                        <button id="close-modal" class="close-btn">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="add-device-form">
+                            <div class="form-group">
+                                <label for="device-id-input">Device ID *</label>
+                                <input type="text" id="device-id-input" placeholder="Enter device ID (e.g., serial number)" required>
+                                <small>Usually found on the device label or QR code</small>
+                            </div>
+                            <div class="form-group">
+                                <label>Authentication Method</label>
+                                <div class="auth-method-tabs">
+                                    <button type="button" id="auth-password-tab" class="tab-btn active">Password</button>
+                                    <button type="button" id="auth-security-tab" class="tab-btn">Security Code</button>
+                                    <button type="button" id="auth-none-tab" class="tab-btn">No Auth</button>
+                                </div>
+                            </div>
+                            <div id="password-auth" class="auth-section">
+                                <div class="form-group">
+                                    <label for="device-password">Device Password</label>
+                                    <input type="password" id="device-password" placeholder="Enter device password">
+                                    <small>Default password is often printed on device label</small>
+                                </div>
+                            </div>
+                            <div id="security-auth" class="auth-section hidden">
+                                <div class="form-group">
+                                    <label for="security-code">Security Code</label>
+                                    <input type="text" id="security-code" placeholder="Enter security code">
+                                    <small>6-digit code from device or app</small>
+                                </div>
+                            </div>
+                            <div id="no-auth" class="auth-section hidden">
+                                <p class="info-text">Some devices can be added without authentication. This will attempt to bind the device directly.</p>
+                            </div>
+                            <div class="form-actions">
+                                <button type="button" id="cancel-add" class="btn btn-secondary">Cancel</button>
+                                <button type="submit" id="submit-add" class="btn btn-primary">Add Device</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
 
             <!-- Live Preview -->
             <section class="preview-section">
@@ -38,7 +89,7 @@
                     <div id="video-placeholder" class="video-placeholder">
                         <p>Select a device to start live preview</p>
                     </div>
-                    <video id="live-video" class="hidden" controls autoplay muted></video>
+                    <div id="imou-player-container" class="hidden"></div>
                 </div>
                 <div class="preview-controls">
                     <button id="start-preview" class="btn btn-success" disabled>▶️ Start Preview</button>
@@ -83,6 +134,42 @@
                         <p class="no-recordings">No recordings available</p>
                     </div>
                     <button id="refresh-recordings" class="btn btn-secondary">🔄 Refresh Recordings</button>
+                </div>
+            </section>
+
+            <!-- Playback Section -->
+            <section class="playback-section">
+                <h2>📹 Video Playback</h2>
+                <div class="playback-controls">
+                    <div class="playback-options">
+                        <div class="form-group">
+                            <label>Recording Type:</label>
+                            <select id="playback-type">
+                                <option value="cloud">Cloud Recording</option>
+                                <option value="localRecord">Local Recording</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="playback-date">Date:</label>
+                            <input type="date" id="playback-date" />
+                        </div>
+                        <div class="form-group">
+                            <label for="playback-start-time">Start Time:</label>
+                            <input type="time" id="playback-start-time" value="00:00" />
+                        </div>
+                        <div class="form-group">
+                            <label for="playback-end-time">End Time:</label>
+                            <input type="time" id="playback-end-time" value="23:59" />
+                        </div>
+                    </div>
+                    <button id="start-playback" class="btn btn-primary" disabled>▶️ Start Playback</button>
+                    <button id="stop-playback" class="btn btn-danger hidden">⏹️ Stop Playback</button>
+                </div>
+                <div class="playback-container">
+                    <div id="playback-placeholder" class="video-placeholder">
+                        <p>Select a device and time range to start playback</p>
+                    </div>
+                    <div id="playback-player-container" class="hidden"></div>
                 </div>
             </section>
 

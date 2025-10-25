@@ -34,9 +34,10 @@ const imouClient = new ImouClient({
 
 // Active recordings map
 const activeRecordings = new Map<string, {
-  process: ChildProcess;
+  process: ChildProcess | null;
   startTime: Date;
   filename: string;
+  kitToken?: string;
 }>();
 
 // Active live streams map
@@ -117,6 +118,29 @@ app.post('/api/devices/:deviceId/channels/:channelId/ptz', async (req, res) => {
 
 // === LIVE STREAMING ENDPOINTS ===
 
+// Get KitToken for video player
+app.get('/api/devices/:deviceId/channels/:channelId/kit-token', async (req, res) => {
+  try {
+    const { deviceId, channelId } = req.params;
+    const { type = '0' } = req.query; // 0: All permissions; 1: Live; 2: Playback; 6: PTZ
+
+    const kitToken = await imouClient.liveStreamManager.getKitToken({
+      deviceId,
+      channelId,
+      type: type as string
+    });
+
+    res.json({
+      success: true,
+      kitToken: kitToken.kitToken,
+      expireTime: kitToken.expireTime
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
 // Delete live stream
 app.delete('/api/live-streams/:token', async (req, res) => {
   try {
@@ -134,7 +158,7 @@ app.delete('/api/live-streams/:token', async (req, res) => {
 
 // === RECORDING CONTROL ENDPOINTS ===
 
-// Start recording
+// Start recording (using browser-based recording with imouPlayer)
 app.post('/api/devices/:deviceId/channels/:channelId/recording/start', async (req, res) => {
   try {
     const { deviceId, channelId } = req.params;
@@ -144,59 +168,29 @@ app.post('/api/devices/:deviceId/channels/:channelId/recording/start', async (re
       return res.status(400).json({ success: false, error: 'Recording already in progress' });
     }
 
-    // Get live stream URL first
-    const streams = await imouClient.liveStreamManager.getDeviceLiveStreams(deviceId, channelId);
-    if (streams.length === 0) {
-      // Create a live stream for recording
-      const liveStream = await imouClient.liveStreamManager.createLiveStream({
-        deviceId,
-        channelId,
-        streamId: 0
-      });
-      streams.push(liveStream);
-    }
-
-    const streamUrl = streams[0].url;
-    if (!streamUrl) {
-      return res.status(500).json({ success: false, error: 'No stream URL available' });
-    }
-
-    // Create recording directory
-    const deviceDir = path.join(RECORDINGS_DIR, deviceId, channelId);
-    if (!fs.existsSync(deviceDir)) {
-      fs.mkdirSync(deviceDir, { recursive: true });
-    }
-
-    // Generate filename
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const filename = `recording_${timestamp}.mp4`;
-    const filePath = path.join(deviceDir, filename);
-
-    // Start FFmpeg recording
-    const ffmpegArgs = [
-      '-i', streamUrl,
-      '-c', 'copy',
-      '-f', 'mp4',
-      filePath
-    ];
-
-    const ffmpegProcess = spawn(FFMPEG_PATH, ffmpegArgs);
-
-    ffmpegProcess.on('error', (error) => {
-      console.error('FFmpeg error:', error);
-      activeRecordings.delete(recordingKey);
+    // Get KitToken for recording
+    const kitToken = await imouClient.liveStreamManager.getKitToken({
+      deviceId,
+      channelId,
+      type: '1' // Live view permission for recording
     });
 
+    // Store recording info (browser will handle actual recording)
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const filename = `recording_${timestamp}.mp4`;
+
     activeRecordings.set(recordingKey, {
-      process: ffmpegProcess,
+      process: null, // No server-side process for browser recording
       startTime: new Date(),
-      filename
+      filename,
+      kitToken: kitToken.kitToken
     });
 
     res.json({
       success: true,
-      message: 'Recording started',
+      message: 'Recording started (browser-based)',
       filename,
+      kitToken: kitToken.kitToken,
       startTime: new Date().toISOString()
     });
   } catch (error) {
@@ -216,22 +210,12 @@ app.post('/api/devices/:deviceId/channels/:channelId/recording/stop', async (req
       return res.status(400).json({ success: false, error: 'No active recording' });
     }
 
-    // Stop FFmpeg process
-    recording.process.kill('SIGTERM');
-
-    // Wait a moment for the process to finish
-    setTimeout(() => {
-      if (!recording.process.killed) {
-        recording.process.kill('SIGKILL');
-      }
-    }, 5000);
-
     const duration = Date.now() - recording.startTime.getTime();
     activeRecordings.delete(recordingKey);
 
     res.json({
       success: true,
-      message: 'Recording stopped',
+      message: 'Recording stopped (browser-based)',
       filename: recording.filename,
       duration: Math.round(duration / 1000) + ' seconds'
     });
@@ -321,6 +305,117 @@ app.post('/api/devices/:deviceId/channels/:channelId/motion-detection', async (r
 });
 
 // === DEVICE ENDPOINTS ===
+
+// Add/Bind device to account
+app.post('/api/devices/add', async (req, res) => {
+  try {
+    const { deviceId, password, securityCode } = req.body;
+
+    if (!deviceId) {
+      return res.status(400).json({
+        success: false,
+        error: 'Device ID is required'
+      });
+    }
+
+    // Check if device is already bound
+    const bindingCheck = await imouClient.deviceManager.checkDeviceBinding(deviceId);
+    if (bindingCheck.isBound) {
+      return res.status(400).json({
+        success: false,
+        error: 'Device is already bound to this account'
+      });
+    }
+
+    // Bind device with password or security code
+    if (password) {
+      await imouClient.deviceManager.bindDeviceWithPassword(deviceId, password);
+    } else if (securityCode) {
+      await imouClient.deviceManager.bindDeviceWithSecurityCode(deviceId, securityCode);
+    } else {
+      // Try binding without credentials (for some devices)
+      await imouClient.deviceManager.bindDevice(deviceId);
+    }
+
+    // Get the newly added device details
+    const devices = await imouClient.deviceManager.getDevices();
+    const newDevice = devices.find(d => d.deviceId === deviceId);
+
+    res.json({
+      success: true,
+      message: 'Device added successfully',
+      device: newDevice ? {
+        deviceId: newDevice.deviceId,
+        deviceName: newDevice.deviceName,
+        deviceStatus: newDevice.deviceStatus,
+        brand: newDevice.brand,
+        model: newDevice.deviceModel,
+        isOnline: newDevice.isOnline,
+        capabilities: newDevice.getCapabilities(),
+        channels: newDevice.channelList.map(channel => ({
+          channelId: channel.channelId,
+          channelName: channel.channelName,
+          channelStatus: channel.channelStatus
+        }))
+      } : null
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({
+      success: false,
+      error: `Failed to add device: ${errorMessage}`
+    });
+  }
+});
+
+// Remove/Unbind device from account
+app.delete('/api/devices/:deviceId', async (req, res) => {
+  try {
+    const { deviceId } = req.params;
+
+    // Check if device is bound
+    const bindingCheck = await imouClient.deviceManager.checkDeviceBinding(deviceId);
+    if (!bindingCheck.isBound) {
+      return res.status(404).json({
+        success: false,
+        error: 'Device not found or not bound to this account'
+      });
+    }
+
+    await imouClient.deviceManager.unbindDevice(deviceId);
+
+    res.json({
+      success: true,
+      message: 'Device removed successfully'
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({
+      success: false,
+      error: `Failed to remove device: ${errorMessage}`
+    });
+  }
+});
+
+// Check device binding status
+app.get('/api/devices/:deviceId/binding-status', async (req, res) => {
+  try {
+    const { deviceId } = req.params;
+    const result = await imouClient.deviceManager.checkDeviceBinding(deviceId);
+
+    res.json({
+      success: true,
+      deviceId,
+      isBound: result.isBound
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({
+      success: false,
+      error: errorMessage
+    });
+  }
+});
 
 // Get all devices
 app.get('/api/devices', async (req, res) => {
@@ -786,7 +881,11 @@ app.listen(PORT, () => {
   console.log('\n📋 Available endpoints:');
   console.log('  GET  /api/health - Health check');
   console.log('  GET  /api/devices - List all devices');
+  console.log('  POST /api/devices/add - Add/bind device');
+  console.log('  DELETE /api/devices/:deviceId - Remove/unbind device');
+  console.log('  GET  /api/devices/:deviceId/binding-status - Check device binding');
   console.log('  GET  /api/devices/:deviceId - Get device details');
+  console.log('  GET  /api/devices/:deviceId/channels/:channelId/kit-token - Get KitToken for player');
   console.log('  GET  /api/devices/:deviceId/channels/:channelId/recordings - Get recordings');
   console.log('  POST /api/devices/:deviceId/channels/:channelId/recordings/:recordId/download - Download recording');
   console.log('  POST /api/devices/:deviceId/channels/:channelId/recordings/batch-download - Batch download');

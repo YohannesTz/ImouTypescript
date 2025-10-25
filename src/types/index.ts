@@ -222,6 +222,17 @@ export interface LivePlan {
   weekDay?: string;
 }
 
+export interface KitTokenParams {
+  deviceId: string;
+  channelId: string;
+  type?: string; // 0: All permissions; 1: Live View; 2: Video Playback; 6: PTZ movement
+}
+
+export interface KitTokenResponse {
+  kitToken: string;
+  expireTime: number;
+}
+
 // Recording types
 export interface LocalRecord {
   recordId: string;

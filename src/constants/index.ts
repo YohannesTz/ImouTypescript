@@ -33,6 +33,7 @@ export const API_ENDPOINTS = {
   QUERY_LIVE_STATUS: '/openapi/queryLiveStatus',
   MODIFY_LIVE_PLAN_STATUS: '/openapi/modifyLivePlanStatus',
   MODIFY_LIVE_PLAN: '/openapi/modifyLivePlan',
+  GET_KIT_TOKEN: '/openapi/getKitToken',
   
   // Local Recording
   QUERY_LOCAL_RECORDS: '/openapi/queryLocalRecords',

@@ -7,7 +7,9 @@ class ImouControlPanel {
         this.recordingStartTime = null;
         this.recordingTimer = null;
         this.currentStream = null;
-        
+        this.currentPlayer = null;
+        this.playbackPlayer = null;
+
         this.init();
     }
 
@@ -21,41 +23,63 @@ class ImouControlPanel {
         // Device controls
         document.getElementById('refresh-devices').addEventListener('click', () => this.loadDevices());
         document.getElementById('device-select').addEventListener('change', (e) => this.selectDevice(e.target.value));
-        
+        document.getElementById('add-device-btn').addEventListener('click', () => this.showAddDeviceModal());
+
         // Preview controls
         document.getElementById('start-preview').addEventListener('click', () => this.startPreview());
         document.getElementById('stop-preview').addEventListener('click', () => this.stopPreview());
         document.getElementById('take-snapshot').addEventListener('click', () => this.takeSnapshot());
-        
+
         // PTZ controls
         document.getElementById('ptz-up').addEventListener('click', () => this.movePTZ('up'));
         document.getElementById('ptz-down').addEventListener('click', () => this.movePTZ('down'));
         document.getElementById('ptz-left').addEventListener('click', () => this.movePTZ('left'));
         document.getElementById('ptz-right').addEventListener('click', () => this.movePTZ('right'));
         document.getElementById('ptz-home').addEventListener('click', () => this.movePTZHome());
-        
+
         // PTZ duration slider
         const durationSlider = document.getElementById('ptz-duration');
         const durationValue = document.getElementById('duration-value');
         durationSlider.addEventListener('input', (e) => {
             durationValue.textContent = e.target.value + 'ms';
         });
-        
+
         // Recording controls
         document.getElementById('start-recording').addEventListener('click', () => this.startRecording());
         document.getElementById('stop-recording').addEventListener('click', () => this.stopRecording());
         document.getElementById('refresh-recordings').addEventListener('click', () => this.loadRecordings());
-        
+
+        // Playback controls
+        document.getElementById('start-playback').addEventListener('click', () => this.startPlayback());
+        document.getElementById('stop-playback').addEventListener('click', () => this.stopPlayback());
+
         // Settings
         document.getElementById('night-vision').addEventListener('change', (e) => this.setNightVision(e.target.value));
         document.getElementById('motion-detection').addEventListener('change', (e) => this.setMotionDetection(e.target.checked));
+
+        // Add device modal events
+        document.getElementById('close-modal').addEventListener('click', () => this.hideAddDeviceModal());
+        document.getElementById('cancel-add').addEventListener('click', () => this.hideAddDeviceModal());
+        document.getElementById('add-device-form').addEventListener('submit', (e) => this.handleAddDevice(e));
+
+        // Auth method tabs
+        document.getElementById('auth-password-tab').addEventListener('click', () => this.switchAuthMethod('password'));
+        document.getElementById('auth-security-tab').addEventListener('click', () => this.switchAuthMethod('security'));
+        document.getElementById('auth-none-tab').addEventListener('click', () => this.switchAuthMethod('none'));
+
+        // Close modal when clicking outside
+        document.getElementById('add-device-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'add-device-modal') {
+                this.hideAddDeviceModal();
+            }
+        });
     }
 
     async checkConnection() {
         try {
             const response = await fetch(`${this.apiBase}/health`);
             const data = await response.json();
-            
+
             if (data.success) {
                 this.updateConnectionStatus(true);
             } else {
@@ -76,12 +100,12 @@ class ImouControlPanel {
             statusElement.textContent = 'Disconnected';
             statusElement.className = 'status offline';
         }
-    } 
-   async loadDevices() {
+    }
+    async loadDevices() {
         try {
             const response = await fetch(`${this.apiBase}/devices`);
             const data = await response.json();
-            
+
             if (data.success) {
                 this.populateDeviceSelect(data.devices);
                 document.getElementById('device-count').textContent = `${data.count} devices`;
@@ -98,7 +122,7 @@ class ImouControlPanel {
     populateDeviceSelect(devices) {
         const select = document.getElementById('device-select');
         select.innerHTML = '<option value="">Select a device...</option>';
-        
+
         devices.forEach(device => {
             const option = document.createElement('option');
             option.value = device.deviceId;
@@ -106,7 +130,7 @@ class ImouControlPanel {
             option.dataset.device = JSON.stringify(device);
             select.appendChild(option);
         });
-        
+
         select.disabled = devices.length === 0;
     }
 
@@ -122,7 +146,7 @@ class ImouControlPanel {
         try {
             const response = await fetch(`${this.apiBase}/devices/${deviceId}`);
             const data = await response.json();
-            
+
             if (data.success) {
                 this.selectedDevice = data.device;
                 this.selectedChannel = data.device.channelList[0]; // Use first channel
@@ -141,7 +165,7 @@ class ImouControlPanel {
 
     updateDeviceInfo(device) {
         const infoElement = document.getElementById('device-info');
-        
+
         if (!device) {
             infoElement.classList.add('hidden');
             return;
@@ -155,6 +179,11 @@ class ImouControlPanel {
             <p><strong>Model:</strong> ${device.deviceModel}</p>
             <p><strong>Online:</strong> ${device.onlineStatus ? 'Yes' : 'No'}</p>
             <p><strong>Capabilities:</strong> ${device.capabilities.join(', ')}</p>
+            <div class="device-actions">
+                <button class="btn btn-danger btn-sm" onclick="controlPanel.removeDevice('${device.deviceId}')">
+                    🗑️ Remove Device
+                </button>
+            </div>
         `;
         infoElement.classList.remove('hidden');
     }
@@ -163,18 +192,25 @@ class ImouControlPanel {
         // Enable preview controls
         document.getElementById('start-preview').disabled = false;
         document.getElementById('take-snapshot').disabled = false;
-        
+
         // Enable PTZ controls if device supports it
-        const hasPTZ = this.selectedDevice.capabilities.includes('PTZ') || 
-                      this.selectedDevice.capabilities.includes('PT');
-        
+        const hasPTZ = this.selectedDevice.capabilities.includes('PTZ') ||
+            this.selectedDevice.capabilities.includes('PT');
+
         document.querySelectorAll('.ptz-btn').forEach(btn => {
             btn.disabled = !hasPTZ;
         });
-        
+
         // Enable recording controls
         document.getElementById('start-recording').disabled = false;
-        
+
+        // Enable playback controls
+        document.getElementById('start-playback').disabled = false;
+
+        // Set default date to today
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('playback-date').value = today;
+
         // Enable settings
         document.getElementById('night-vision').disabled = false;
         document.getElementById('motion-detection').disabled = false;
@@ -187,42 +223,66 @@ class ImouControlPanel {
                 element.disabled = true;
             }
         });
-    }    asyn
-c startPreview() {
+    }
+
+    async startPreview() {
         if (!this.selectedDevice || !this.selectedChannel) return;
 
         try {
-            // Create live stream
-            const response = await fetch(`${this.apiBase}/devices/${this.selectedDevice.deviceId}/channels/${this.selectedChannel.channelId}/live-stream`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ streamId: 0 })
+            // Get KitToken for the player
+            const tokenResponse = await fetch(`${this.apiBase}/devices/${this.selectedDevice.deviceId}/channels/${this.selectedChannel.channelId}/kit-token?type=1`);
+            const tokenData = await tokenResponse.json();
+
+            if (!tokenData.success) {
+                this.showError('Failed to get player token');
+                return;
+            }
+
+            // Initialize imouPlayer
+            const container = document.getElementById('imou-player-container');
+            const placeholder = document.getElementById('video-placeholder');
+
+            // Clear any existing player
+            container.innerHTML = '';
+
+            // Create player container div
+            const playerDiv = document.createElement('div');
+            playerDiv.id = 'imou-player';
+            playerDiv.style.width = '100%';
+            playerDiv.style.height = '400px';
+            container.appendChild(playerDiv);
+
+            // Determine domain based on environment or use default
+            const domain = window.location.hostname === 'localhost'
+                ? 'https://openapi-sg.easy4ip.com'  // Default for development
+                : `${window.location.protocol}//${window.location.hostname}`;
+
+            this.currentPlayer = new imouPlayer({
+                id: 'imou-player',
+                domain: domain,
+                width: 800,
+                height: 400,
+                deviceId: this.selectedDevice.deviceId,
+                channelId: this.selectedChannel.channelId,
+                token: tokenData.kitToken,
+                type: 1, // Live view
+                streamId: 0, // HD
+                controls: true,
+                muted: false,
+                handleError: (errCode, errMsg) => {
+                    console.error('Player error:', errCode, errMsg);
+                    this.showError(`Player error: ${errMsg}`);
+                }
             });
 
-            const data = await response.json();
-            
-            if (data.success) {
-                this.currentStream = data.liveStream;
-                
-                // Set video source (this would need to be adapted based on actual stream format)
-                const video = document.getElementById('live-video');
-                const placeholder = document.getElementById('video-placeholder');
-                
-                // For HLS streams, you might need hls.js library
-                if (this.currentStream.url) {
-                    video.src = this.currentStream.url;
-                    video.classList.remove('hidden');
-                    placeholder.classList.add('hidden');
-                    
-                    document.getElementById('start-preview').classList.add('hidden');
-                    document.getElementById('stop-preview').classList.remove('hidden');
-                } else {
-                    this.showError('No stream URL available');
-                }
-            } else {
-                console.error('Failed to start preview:', data.error);
-                this.showError('Failed to start preview');
-            }
+            container.classList.remove('hidden');
+            placeholder.classList.add('hidden');
+
+            document.getElementById('start-preview').classList.add('hidden');
+            document.getElementById('stop-preview').classList.remove('hidden');
+
+            this.showSuccess('Live preview started');
+
         } catch (error) {
             console.error('Error starting preview:', error);
             this.showError('Error starting preview');
@@ -230,28 +290,26 @@ c startPreview() {
     }
 
     async stopPreview() {
-        const video = document.getElementById('live-video');
+        const container = document.getElementById('imou-player-container');
         const placeholder = document.getElementById('video-placeholder');
-        
-        video.src = '';
-        video.classList.add('hidden');
+
+        // Destroy the player if it exists
+        if (this.currentPlayer) {
+            try {
+                this.currentPlayer.destroy();
+            } catch (error) {
+                console.error('Error destroying player:', error);
+            }
+            this.currentPlayer = null;
+        }
+
+        // Clear container and show placeholder
+        container.innerHTML = '';
+        container.classList.add('hidden');
         placeholder.classList.remove('hidden');
-        
+
         document.getElementById('start-preview').classList.remove('hidden');
         document.getElementById('stop-preview').classList.add('hidden');
-        
-        // Delete live stream if we have one
-        if (this.currentStream && this.currentStream.token) {
-            try {
-                await fetch(`${this.apiBase}/live-streams/${this.currentStream.token}`, {
-                    method: 'DELETE'
-                });
-            } catch (error) {
-                console.error('Error deleting live stream:', error);
-            }
-        }
-        
-        this.currentStream = null;
     }
 
     async takeSnapshot() {
@@ -264,10 +322,10 @@ c startPreview() {
             });
 
             const data = await response.json();
-            
+
             if (data.success) {
                 this.showSuccess(`Snapshot saved: ${data.filename}`);
-                
+
                 // Optionally show the snapshot
                 const img = new Image();
                 img.src = `/snapshots/${data.filename}`;
@@ -276,7 +334,7 @@ c startPreview() {
                 img.style.border = '2px solid #3498db';
                 img.style.borderRadius = '5px';
                 img.style.margin = '10px';
-                
+
                 // You could add this to a snapshots section if desired
             } else {
                 console.error('Failed to take snapshot:', data.error);
@@ -292,7 +350,7 @@ c startPreview() {
         if (!this.selectedDevice || !this.selectedChannel) return;
 
         const duration = parseInt(document.getElementById('ptz-duration').value);
-        
+
         try {
             const response = await fetch(`${this.apiBase}/devices/${this.selectedDevice.deviceId}/channels/${this.selectedChannel.channelId}/ptz`, {
                 method: 'POST',
@@ -301,7 +359,7 @@ c startPreview() {
             });
 
             const data = await response.json();
-            
+
             if (!data.success) {
                 console.error('PTZ movement failed:', data.error);
                 this.showError('PTZ movement failed');
@@ -315,31 +373,43 @@ c startPreview() {
     async movePTZHome() {
         // This would need to be implemented based on your PTZ home position logic
         this.showInfo('PTZ Home position not implemented yet');
-    }  
-  async startRecording() {
+    }
+    async startRecording() {
         if (!this.selectedDevice || !this.selectedChannel) return;
 
+        // Check if player is available
+        if (!this.currentPlayer) {
+            this.showError('Please start live preview first to enable recording');
+            return;
+        }
+
         try {
+            // Start browser-based recording using imouPlayer
+            this.currentPlayer.startRecord();
+
+            // Update server state
             const response = await fetch(`${this.apiBase}/devices/${this.selectedDevice.deviceId}/channels/${this.selectedChannel.channelId}/recording/start`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' }
             });
 
             const data = await response.json();
-            
+
             if (data.success) {
                 this.isRecording = true;
                 this.recordingStartTime = Date.now();
                 this.startRecordingTimer();
-                
+
                 document.getElementById('start-recording').classList.add('hidden');
                 document.getElementById('stop-recording').classList.remove('hidden');
                 document.getElementById('recording-time').classList.remove('hidden');
-                
-                this.showSuccess('Recording started');
+
+                this.showSuccess('Screen recording started');
             } else {
                 console.error('Failed to start recording:', data.error);
                 this.showError('Failed to start recording');
+                // Stop player recording if server failed
+                this.currentPlayer.stopRecord();
             }
         } catch (error) {
             console.error('Error starting recording:', error);
@@ -351,22 +421,28 @@ c startPreview() {
         if (!this.isRecording) return;
 
         try {
+            // Stop browser-based recording
+            if (this.currentPlayer) {
+                this.currentPlayer.stopRecord();
+            }
+
+            // Update server state
             const response = await fetch(`${this.apiBase}/devices/${this.selectedDevice.deviceId}/channels/${this.selectedChannel.channelId}/recording/stop`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' }
             });
 
             const data = await response.json();
-            
+
             if (data.success) {
                 this.isRecording = false;
                 this.stopRecordingTimer();
-                
+
                 document.getElementById('start-recording').classList.remove('hidden');
                 document.getElementById('stop-recording').classList.add('hidden');
                 document.getElementById('recording-time').classList.add('hidden');
-                
-                this.showSuccess(`Recording saved: ${data.filename}`);
+
+                this.showSuccess(`Screen recording stopped (${data.duration})`);
                 await this.loadRecordings();
             } else {
                 console.error('Failed to stop recording:', data.error);
@@ -384,8 +460,8 @@ c startPreview() {
                 const elapsed = Date.now() - this.recordingStartTime;
                 const minutes = Math.floor(elapsed / 60000);
                 const seconds = Math.floor((elapsed % 60000) / 1000);
-                
-                document.getElementById('recording-time').textContent = 
+
+                document.getElementById('recording-time').textContent =
                     `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
             }
         }, 1000);
@@ -405,7 +481,7 @@ c startPreview() {
         try {
             const response = await fetch(`${this.apiBase}/storage/local`);
             const data = await response.json();
-            
+
             if (data.success) {
                 this.displayRecordings(data.storage);
             } else {
@@ -443,15 +519,16 @@ c startPreview() {
                 container.appendChild(recordingItem);
             }
         });
-    }    async 
-loadDeviceSettings() {
+    }
+
+    async loadDeviceSettings() {
         if (!this.selectedDevice || !this.selectedChannel) return;
 
         // Load night vision mode
         try {
             const nvResponse = await fetch(`${this.apiBase}/devices/${this.selectedDevice.deviceId}/channels/${this.selectedChannel.channelId}/night-vision`);
             const nvData = await nvResponse.json();
-            
+
             if (nvData.success) {
                 document.getElementById('night-vision').value = nvData.mode;
             }
@@ -463,7 +540,7 @@ loadDeviceSettings() {
         try {
             const mdResponse = await fetch(`${this.apiBase}/devices/${this.selectedDevice.deviceId}/channels/${this.selectedChannel.channelId}/motion-detection`);
             const mdData = await mdResponse.json();
-            
+
             if (mdData.success) {
                 document.getElementById('motion-detection').checked = mdData.enabled;
             }
@@ -483,7 +560,7 @@ loadDeviceSettings() {
             });
 
             const data = await response.json();
-            
+
             if (data.success) {
                 this.showSuccess('Night vision mode updated');
             } else {
@@ -507,7 +584,7 @@ loadDeviceSettings() {
             });
 
             const data = await response.json();
-            
+
             if (data.success) {
                 this.showSuccess('Motion detection updated');
             } else {
@@ -557,7 +634,7 @@ loadDeviceSettings() {
             max-width: 300px;
             word-wrap: break-word;
         `;
-        
+
         switch (type) {
             case 'success':
                 notification.style.backgroundColor = '#2ecc71';
@@ -569,16 +646,325 @@ loadDeviceSettings() {
                 notification.style.backgroundColor = '#3498db';
                 break;
         }
-        
+
         document.body.appendChild(notification);
-        
+
         setTimeout(() => {
             notification.remove();
         }, 5000);
     }
+
+    // === DEVICE ADDITION METHODS ===
+
+    showAddDeviceModal() {
+        const modal = document.getElementById('add-device-modal');
+        modal.classList.remove('hidden');
+
+        // Reset form
+        document.getElementById('add-device-form').reset();
+        this.switchAuthMethod('password');
+        this.clearFormErrors();
+
+        // Focus on device ID input
+        setTimeout(() => {
+            document.getElementById('device-id-input').focus();
+        }, 100);
+    }
+
+    hideAddDeviceModal() {
+        const modal = document.getElementById('add-device-modal');
+        modal.classList.add('hidden');
+        this.clearFormErrors();
+    }
+
+    switchAuthMethod(method) {
+        // Update tab buttons
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        document.getElementById(`auth-${method}-tab`).classList.add('active');
+
+        // Show/hide auth sections
+        document.querySelectorAll('.auth-section').forEach(section => section.classList.add('hidden'));
+        document.getElementById(`${method === 'none' ? 'no' : method}-auth`).classList.remove('hidden');
+
+        this.currentAuthMethod = method;
+    }
+
+    async handleAddDevice(e) {
+        e.preventDefault();
+
+        const deviceId = document.getElementById('device-id-input').value.trim();
+        const password = document.getElementById('device-password').value.trim();
+        const securityCode = document.getElementById('security-code').value.trim();
+
+        // Validation
+        if (!deviceId) {
+            this.showFormError('device-id-input', 'Device ID is required');
+            return;
+        }
+
+        if (this.currentAuthMethod === 'password' && !password) {
+            this.showFormError('device-password', 'Password is required for this authentication method');
+            return;
+        }
+
+        if (this.currentAuthMethod === 'security' && !securityCode) {
+            this.showFormError('security-code', 'Security code is required for this authentication method');
+            return;
+        }
+
+        // Show loading state
+        const submitBtn = document.getElementById('submit-add');
+        const originalText = submitBtn.textContent;
+        submitBtn.classList.add('loading');
+        submitBtn.disabled = true;
+
+        try {
+            // Prepare request body
+            const requestBody = { deviceId };
+
+            if (this.currentAuthMethod === 'password' && password) {
+                requestBody.password = password;
+            } else if (this.currentAuthMethod === 'security' && securityCode) {
+                requestBody.securityCode = securityCode;
+            }
+
+            const response = await fetch(`${this.apiBase}/devices/add`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(requestBody)
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                this.showSuccess(`Device added successfully: ${data.device ? data.device.deviceName : deviceId}`);
+                this.hideAddDeviceModal();
+
+                // Refresh device list
+                await this.loadDevices();
+
+                // Auto-select the new device if available
+                if (data.device) {
+                    document.getElementById('device-select').value = data.device.deviceId;
+                    await this.selectDevice(data.device.deviceId);
+                }
+            } else {
+                this.showError(`Failed to add device: ${data.error}`);
+
+                // Show specific field errors if available
+                if (data.error.includes('password') || data.error.includes('authentication')) {
+                    if (this.currentAuthMethod === 'password') {
+                        this.showFormError('device-password', 'Invalid password');
+                    } else if (this.currentAuthMethod === 'security') {
+                        this.showFormError('security-code', 'Invalid security code');
+                    }
+                } else if (data.error.includes('device') || data.error.includes('ID')) {
+                    this.showFormError('device-id-input', 'Invalid device ID or device not found');
+                }
+            }
+        } catch (error) {
+            console.error('Error adding device:', error);
+            this.showError('Network error occurred while adding device');
+        } finally {
+            // Reset loading state
+            submitBtn.classList.remove('loading');
+            submitBtn.disabled = false;
+            submitBtn.textContent = originalText;
+        }
+    }
+
+    showFormError(inputId, message) {
+        const input = document.getElementById(inputId);
+        const formGroup = input.closest('.form-group');
+
+        // Remove existing error states
+        formGroup.classList.remove('success', 'error');
+        const existingError = formGroup.querySelector('.error-message');
+        if (existingError) {
+            existingError.remove();
+        }
+
+        // Add error state
+        formGroup.classList.add('error');
+        const errorElement = document.createElement('div');
+        errorElement.className = 'error-message';
+        errorElement.textContent = message;
+        input.parentNode.appendChild(errorElement);
+
+        // Focus the input
+        input.focus();
+    }
+
+    showFormSuccess(inputId, message) {
+        const input = document.getElementById(inputId);
+        const formGroup = input.closest('.form-group');
+
+        // Remove existing states
+        formGroup.classList.remove('error', 'success');
+        const existingMessages = formGroup.querySelectorAll('.error-message, .success-message');
+        existingMessages.forEach(msg => msg.remove());
+
+        // Add success state
+        formGroup.classList.add('success');
+        const successElement = document.createElement('div');
+        successElement.className = 'success-message';
+        successElement.textContent = message;
+        input.parentNode.appendChild(successElement);
+    }
+
+    clearFormErrors() {
+        document.querySelectorAll('.form-group').forEach(group => {
+            group.classList.remove('error', 'success');
+        });
+        document.querySelectorAll('.error-message, .success-message').forEach(msg => {
+            msg.remove();
+        });
+    }
+
+    // === PLAYBACK METHODS ===
+
+    async startPlayback() {
+        if (!this.selectedDevice || !this.selectedChannel) return;
+
+        try {
+            const playbackType = document.getElementById('playback-type').value;
+            const playbackDate = document.getElementById('playback-date').value;
+            const startTime = document.getElementById('playback-start-time').value;
+            const endTime = document.getElementById('playback-end-time').value;
+
+            if (!playbackDate) {
+                this.showError('Please select a date for playback');
+                return;
+            }
+
+            // Format times for API
+            const beginTime = `${playbackDate} ${startTime}:00`;
+            const endTimeFormatted = `${playbackDate} ${endTime}:59`;
+
+            // Get KitToken for playback
+            const tokenResponse = await fetch(`${this.apiBase}/devices/${this.selectedDevice.deviceId}/channels/${this.selectedChannel.channelId}/kit-token?type=2`);
+            const tokenData = await tokenResponse.json();
+
+            if (!tokenData.success) {
+                this.showError('Failed to get playback token');
+                return;
+            }
+
+            // Initialize playback player
+            const container = document.getElementById('playback-player-container');
+            const placeholder = document.getElementById('playback-placeholder');
+
+            // Clear any existing player
+            container.innerHTML = '';
+
+            // Create player container div
+            const playerDiv = document.createElement('div');
+            playerDiv.id = 'playback-player';
+            playerDiv.style.width = '100%';
+            playerDiv.style.height = '400px';
+            container.appendChild(playerDiv);
+
+            // Determine domain
+            const domain = window.location.hostname === 'localhost'
+                ? 'https://openapi-sg.easy4ip.com'
+                : `${window.location.protocol}//${window.location.hostname}`;
+
+            this.playbackPlayer = new imouPlayer({
+                id: 'playback-player',
+                domain: domain,
+                width: 800,
+                height: 400,
+                deviceId: this.selectedDevice.deviceId,
+                channelId: this.selectedChannel.channelId,
+                token: tokenData.kitToken,
+                type: 2, // Playback
+                recordType: playbackType,
+                beginTime: beginTime,
+                endTime: endTimeFormatted,
+                controls: true,
+                muted: false,
+                handleError: (errCode, errMsg) => {
+                    console.error('Playback error:', errCode, errMsg);
+                    this.showError(`Playback error: ${errMsg}`);
+                }
+            });
+
+            container.classList.remove('hidden');
+            placeholder.classList.add('hidden');
+
+            document.getElementById('start-playback').classList.add('hidden');
+            document.getElementById('stop-playback').classList.remove('hidden');
+
+            this.showSuccess('Playback started');
+
+        } catch (error) {
+            console.error('Error starting playback:', error);
+            this.showError('Error starting playback');
+        }
+    }
+
+    async stopPlayback() {
+        const container = document.getElementById('playback-player-container');
+        const placeholder = document.getElementById('playback-placeholder');
+
+        // Destroy the playback player if it exists
+        if (this.playbackPlayer) {
+            try {
+                this.playbackPlayer.destroy();
+            } catch (error) {
+                console.error('Error destroying playback player:', error);
+            }
+            this.playbackPlayer = null;
+        }
+
+        // Clear container and show placeholder
+        container.innerHTML = '';
+        container.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+
+        document.getElementById('start-playback').classList.remove('hidden');
+        document.getElementById('stop-playback').classList.add('hidden');
+    }
+
+    // Method to remove a device (can be called from device info section)
+    async removeDevice(deviceId) {
+        if (!confirm(`Are you sure you want to remove device ${deviceId}? This will unbind it from your account.`)) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`${this.apiBase}/devices/${deviceId}`, {
+                method: 'DELETE'
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                this.showSuccess('Device removed successfully');
+
+                // Clear selection if this was the selected device
+                if (this.selectedDevice && this.selectedDevice.deviceId === deviceId) {
+                    this.selectedDevice = null;
+                    this.selectedChannel = null;
+                    this.updateDeviceInfo(null);
+                    this.disableControls();
+                    document.getElementById('device-select').value = '';
+                }
+
+                // Refresh device list
+                await this.loadDevices();
+            } else {
+                this.showError(`Failed to remove device: ${data.error}`);
+            }
+        } catch (error) {
+            console.error('Error removing device:', error);
+            this.showError('Error removing device');
+        }
+    }
 }
 
 // Initialize the control panel when the page loads
+let controlPanel;
 document.addEventListener('DOMContentLoaded', () => {
-    new ImouControlPanel();
+    controlPanel = new ImouControlPanel();
 });

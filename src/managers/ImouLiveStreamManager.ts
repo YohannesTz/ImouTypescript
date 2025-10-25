@@ -4,7 +4,9 @@ import {
   LiveStreamInfo,
   LivePlan,
   LiveStreamListResponse,
-  PaginationParams
+  PaginationParams,
+  KitTokenParams,
+  KitTokenResponse
 } from '../types';
 import {
   API_ENDPOINTS,
@@ -225,5 +227,22 @@ export class ImouLiveStreamManager {
     } catch (error) {
       return false;
     }
+  }
+
+  /**
+   * Get KitToken for light application player
+   */
+  async getKitToken(params: KitTokenParams): Promise<KitTokenResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: params.channelId,
+      type: params.type || '0' // Default to all permissions
+    };
+
+    return this.apiClient.requestApi<KitTokenResponse>(
+      API_ENDPOINTS.GET_KIT_TOKEN,
+      requestParams
+    );
   }
 }

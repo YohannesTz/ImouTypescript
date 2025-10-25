@@ -5,7 +5,8 @@ A comprehensive TypeScript client library for the Imou Open Platform API, provid
 ## Features
 
 - **Full TypeScript Support**: Complete type definitions for all API responses and parameters
-- **Device Management**: List, bind, control, and monitor Imou devices
+- **Device Management**: List, bind, unbind, control, and monitor Imou devices
+- **Web Interface**: Complete web-based control panel with device addition/removal
 - **Sub-Account Management**: Create and manage sub-accounts with granular permissions
 - **Live Streaming**: Create, manage, and schedule live streams
 - **Recording Management**: Access local and cloud recordings with download capabilities
@@ -480,6 +481,34 @@ const recordings: LocalRecord[] = await client.recordingManager.queryLocalRecord
 ## License
 
 MIT
+
+## Web Interface
+
+The package includes a complete web-based control panel for managing your Imou devices:
+
+### Features
+- **Device Management**: Add, remove, and select devices through an intuitive interface
+- **Live Preview**: View real-time camera feeds
+- **PTZ Controls**: Pan, tilt, and zoom with on-screen controls
+- **Recording**: Start/stop local recordings with FFmpeg integration
+- **Snapshots**: Capture and save still images
+- **Device Settings**: Configure night vision, motion detection, and other settings
+- **File Management**: Browse and download recorded videos and snapshots
+
+### Access the Web Interface
+
+1. Start the server:
+```bash
+npm run server
+# or
+./start.sh
+```
+
+2. Open your browser to `http://localhost:3000`
+
+3. Use the "➕ Add Device" button to bind new devices to your account
+
+For detailed device management instructions, see [DEVICE_MANAGEMENT.md](./DEVICE_MANAGEMENT.md).
 
 ## Examples
 
