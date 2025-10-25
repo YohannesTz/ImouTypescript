@@ -1,0 +1,319 @@
+// Device capability types based on faq_ability.md
+export type DeviceCapabilityClass1 = 
+  | 'WLAN' | 'DHP2P' | 'MT' | 'NetSDK' | 'HSEncrypt' | 'CloudStorage' | 'DPS' | 'AGW'
+  | 'LocalStorage' | 'LocalStorageEnable' | 'PlaybackByFilename' | 'BreathingLight'
+  | 'ShineLight' | 'RegCode' | 'RD' | 'RDV2' | 'FaceCapture' | 'CK' | 'NMPv1' | 'NMPRC'
+  | 'TextPush' | 'SLAlarm' | 'LocalRecord' | 'SR' | 'QA' | 'AntiAddiction' | 'AntiAddictionSet'
+  | 'AntiAddictionForbid' | 'XUpgrade' | 'AGWDisarm' | 'REMINDER' | 'Auth' | 'ModifyPassword'
+  | 'TimeSync' | 'BRestartFormat' | 'Siren' | 'LinkageSiren' | 'SirenTime' | 'WhiteLight'
+  | 'WLV2' | 'InfraredLight' | 'SearchLight' | 'NonAccessoriesAdd' | 'CallAbility' | 'CAV2'
+  | 'NoVA' | 'Dormant' | 'RTSV1' | 'PBSV1' | 'TSV1' | 'RTSV2' | 'PBSV2' | 'TSV2' | 'ESV1'
+  | 'CallByRtsp' | 'DaySummerTime' | 'WeekSummerTime' | 'SummerTimeOffset' | 'TAP' | 'SceneMode'
+  | 'SMT' | 'TimeFormat' | 'DDT' | 'ACT' | 'SIMCA' | 'OpenDoorByFace' | 'OpenDoorByTouch'
+  | 'Ring' | 'CustomRing' | 'CustomReply' | 'LinkDevAlarm' | 'LinkAccDevAlarm' | 'AbAlarmSound'
+  | 'PlaySound' | 'PlaySoundModify' | 'DLOCS' | 'CheckAbDecible' | 'Reboot' | 'SCCode'
+  | 'RingAlarmSound' | 'RASV1' | 'AccessoryAlarmSound' | 'InstantDisAlarm' | 'IDAP'
+  | 'DeviceAlarmSound' | 'AX' | 'TimingGraphics' | 'TalkV2' | 'ErrReport' | 'DevReset'
+  | 'TLSEnable' | 'TCM' | 'NEC' | 'ME' | 'EWL' | 'TSVO' | 'TSVS' | 'DLS' | 'DHPenetrate'
+  | 'MesTrans' | 'PicTrans' | 'DataTrans' | 'LRRF' | 'LRRB' | 'UPNP' | 'AH' | 'IOTTUNNEL';
+
+export type DeviceCapabilityClass2 = 
+  | 'AlarmMD' | 'PTZ' | 'PT' | 'PT1' | 'PT2' | 'AudioEncodeOff' | 'AudioEncodeControl'
+  | 'AudioEncodeControlV2' | 'FrameReverse' | 'RemoteControl' | 'Panorama' | 'PanoOrder'
+  | 'WideAngle' | 'MDW' | 'MDS' | 'HeaderDetect' | 'FaceDetect' | 'CollectionPoint'
+  | 'TimedCruise' | 'SmartLocate' | 'SmartTrack' | 'NumberStat' | 'ManNumDec' | 'AlarmPIR'
+  | 'AlarmPIRV2' | 'HUBAlarmPIRV2' | 'AlarmPIRV3' | 'AlarmPIRV4' | 'MobileDetect'
+  | 'ZoomFocus' | 'CloseCamera' | 'HoveringAlarm' | 'HAV2' | 'HAV3' | 'HAV4' | 'BeOpenedDoor'
+  | 'RtFaceDetect' | 'RtFaceCompa' | 'CloseDormant' | 'ElecReport' | 'WifiReport' | 'HeatMap'
+  | 'AiHumanCar' | 'AiHuman' | 'AiCar' | 'WideDynamic' | 'WDRV2' | 'TalkSoundModify'
+  | 'VideoMotionSMD' | 'ChnLocalStorage' | 'OSD' | '1080P' | 'MSS' | 'ChnErrReport' | 'CCR'
+  | 'CLW' | 'CLDA' | 'NVM' | 'LEDS' | 'ELCM' | 'RL' | 'CCS' | 'CCSS' | 'SDLIFE'
+  | 'PostFaceDetect' | 'PostFaceAnalysis' | 'OPLOG' | 'INTERALARM' | 'RUNLOG' | 'LEDSW' | 'DEVSHA';
+
+export type DeviceCapabilityClass3 = 
+  | 'AudioTalk' | 'AudioTalkV1' | 'AlarmSound' | 'Electric' | 'WIFI';
+
+export type DeviceCapability = DeviceCapabilityClass1 | DeviceCapabilityClass2 | DeviceCapabilityClass3;
+
+// API Response types
+export interface ApiResponse<T = Record<string, unknown>> {
+  result: {
+    code: string;
+    msg: string;
+    data?: T;
+  };
+  id: string;
+}
+
+export interface AccessTokenResponse {
+  accessToken: string;
+  currentDomain?: string;
+}
+
+// Device types
+export interface ImouChannel {
+  channelId: string;
+  channelName: string;
+  channelStatus: string;
+  channelAbility: string;
+}
+
+export interface ImouDevice {
+  deviceId: string;
+  deviceName: string;
+  deviceStatus: string;
+  deviceAbility: string;
+  deviceVersion: string;
+  brand: string;
+  deviceModel: string;
+  channelList?: ImouChannel[];
+  productId?: string;
+  parentProductId?: string;
+  parentDeviceId?: string;
+  channelNum?: number;
+  multiFlag?: boolean;
+}
+
+export interface DeviceListResponse {
+  count: number;
+  deviceList: ImouDevice[];
+}
+
+// PTZ operation types
+export enum PTZOperation {
+  UP = 0,
+  DOWN = 1,
+  LEFT = 2,
+  RIGHT = 3
+}
+
+// Night vision modes
+export type NightVisionMode = 'Auto' | 'Color' | 'BlackWhite';
+
+// Device status types
+export interface DeviceStatusResponse {
+  status: string;
+  currentOption?: string;
+  modes?: string[];
+  options?: string[];
+}
+
+export interface DeviceOnlineResponse {
+  onLine: boolean;
+}
+
+export interface DeviceStorageResponse {
+  channels: Array<{
+    channelId: string;
+    usedBytes: number;
+    totalBytes: number;
+  }>;
+}
+
+export interface LiveStreamResponse {
+  streams: Array<{
+    streamId: number;
+    hls: {
+      url: string;
+    };
+  }>;
+}
+
+export interface DeviceSnapResponse {
+  url: string;
+}
+
+// IoT device types
+export interface IoTDevicePropertiesResponse {
+  properties: Record<string, unknown>;
+}
+
+export interface DevicePowerInfo {
+  electric?: number;
+  litElec?: number;
+  alkElec?: number;
+}
+
+// Request parameter types
+export interface PaginationParams {
+  page?: number;
+  pageSize?: number;
+}
+
+export interface DeviceParams {
+  deviceId: string;
+  channelId?: string;
+}
+
+export interface PTZControlParams extends DeviceParams {
+  operation: PTZOperation;
+  duration: number;
+}
+
+export interface DeviceStatusParams extends DeviceParams {
+  enableType: string;
+  enable?: boolean;
+}
+
+export interface NightVisionParams extends DeviceParams {
+  mode: NightVisionMode;
+}
+
+export interface IoTDeviceParams {
+  deviceId: string;
+  productId: string;
+  properties?: string[] | Record<string, unknown>;
+}
+
+export interface IoTControlParams extends IoTDeviceParams {
+  ref: string;
+  content: Record<string, unknown>;
+}
+
+// Error types
+export interface ImouError extends Error {
+  code?: string;
+  message: string;
+}
+
+// Sub-account types
+export interface SubAccount {
+  openId: string;
+  account: string;
+  createTime?: string;
+}
+
+export interface SubAccountToken {
+  accessToken: string;
+  expireTime: number;
+}
+
+export interface SubAccountPermission {
+  permission: string;
+  resource: string;
+}
+
+// Device binding types
+export interface DeviceBindParams {
+  deviceId: string;
+  code?: string;
+  encryptCode?: string;
+}
+
+// Live streaming types
+export interface LiveStreamParams {
+  deviceId: string;
+  channelId: string;
+  streamId?: number;
+  liveMode?: string;
+}
+
+export interface LiveStreamInfo {
+  token: string;
+  url: string;
+  status: string;
+  expireTime?: number;
+}
+
+export interface LivePlan {
+  beginTime: string;
+  endTime: string;
+  enable: boolean;
+  weekDay?: string;
+}
+
+// Recording types
+export interface LocalRecord {
+  recordId: string;
+  fileLength: number;
+  channelId: string;
+  beginTime: string;
+  endTime: string;
+  type: string;
+}
+
+export interface CloudRecord {
+  recordId: string;
+  deviceId: string;
+  channelId: string;
+  beginTime: string;
+  endTime: string;
+  size: string;
+  thumbUrl?: string;
+  encryptMode?: number;
+  recordRegionId?: string;
+  type?: string;
+}
+
+export interface RecordQueryParams {
+  deviceId: string;
+  channelId: string;
+  beginTime: string;
+  endTime: string;
+  type?: string;
+  queryRange?: string;
+  count?: number;
+}
+
+export interface LocalRecordPlan {
+  beginTime: string;
+  endTime: string;
+  period: string;
+}
+
+// Cloud storage types
+export interface CloudStorageStrategy {
+  deviceCloudId: string;
+  recordSaveDays: string;
+  strategyId: string;
+  useStatus: number;
+  cloudStatus: number;
+  cloudType: number;
+  startTime?: string;
+  endTime?: string;
+  validDays?: number;
+}
+
+export interface CloudStorageParams {
+  deviceId: string;
+  channelId: string;
+  strategyId: string;
+  deviceCloudId?: string;
+}
+
+// Message callback types
+export interface MessageCallback {
+  callbackUrl: string;
+  callbackFlag: string;
+}
+
+// Response types for new endpoints
+export interface SubAccountListResponse {
+  count: number;
+  subAccounts: SubAccount[];
+}
+
+export interface LiveStreamListResponse {
+  count: number;
+  lives: LiveStreamInfo[];
+}
+
+export interface LocalRecordsResponse {
+  records: LocalRecord[];
+}
+
+export interface CloudRecordsResponse {
+  records: CloudRecord[];
+}
+
+export interface CloudStorageListResponse {
+  strategies: CloudStorageStrategy[];
+}
+
+// Configuration types
+export interface ImouClientConfig {
+  appId: string;
+  appSecret: string;
+  apiUrl?: string;
+  timeout?: number;
+}
