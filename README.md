@@ -389,34 +389,62 @@ const client = new ImouClient({
 });
 ```
 
-## Node.js Server Example
+## 🎥 Complete Camera Control Panel
 
-The library includes a complete Node.js server example that demonstrates recording to local storage:
+The library includes a **complete web-based camera control panel** with:
 
+### Features
+- **Live Preview**: Real-time camera streaming
+- **PTZ Controls**: Pan, tilt, zoom with adjustable duration
+- **Local Recording**: Record directly to your server using FFmpeg
+- **Snapshots**: Instant photo capture and download
+- **Device Settings**: Night vision, motion detection controls
+- **File Management**: Browse and download recordings/snapshots
+
+### Quick Start
+
+1. **Setup Environment**:
 ```bash
-# Run the server example
+# Copy environment template
+cp .env.example .env
+
+# Edit with your Imou credentials
+nano .env
+```
+
+2. **Install and Run**:
+```bash
+# Install dependencies
+npm install
+
+# Start the server (includes web interface)
+./start.sh
+# or
 npm run server
-
-# Available endpoints:
-# GET  /api/devices - List all devices
-# GET  /api/devices/:deviceId/channels/:channelId/recordings - Get recordings
-# POST /api/devices/:deviceId/channels/:channelId/recordings/batch-download - Download recordings
-# POST /api/devices/:deviceId/channels/:channelId/snapshot - Take and save snapshot
-# POST /api/devices/:deviceId/channels/:channelId/live-stream - Create live stream
 ```
 
-Example usage:
-```bash
-# Download recordings from the last 24 hours
-curl -X POST "http://localhost:3000/api/devices/DEVICE_ID/channels/0/recordings/batch-download" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "beginTime": "2024-01-01 00:00:00",
-    "endTime": "2024-01-01 23:59:59",
-    "type": "local",
-    "maxRecordings": 10
-  }'
+3. **Open Browser**: Navigate to `http://localhost:3000`
+
+### Architecture Flow
 ```
+HTML Interface → Node.js Server → Imou API → Camera Device
+     ↓              ↓                ↓           ↓
+  User Controls → REST Endpoints → Imou Cloud → Live Stream/Control
+     ↓              ↓                           ↓
+  Live Preview ← FFmpeg Recording ← ← ← ← ← Stream Data
+```
+
+### Environment Variables (.env)
+```env
+IMOU_APP_ID=your_app_id_here
+IMOU_APP_SECRET=your_app_secret_here
+PORT=3000
+RECORDINGS_DIR=./recordings
+SNAPSHOTS_DIR=./snapshots
+FFMPEG_PATH=/usr/local/bin/ffmpeg
+```
+
+See `setup.md` for detailed installation instructions.
 
 ## TypeScript Support
 

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Imou Camera Control Panel</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>🎥 Imou Camera Control Panel</h1>
+            <div class="status-bar">
+                <span id="connection-status" class="status offline">Disconnected</span>
+                <span id="device-count" class="device-count">0 devices</span>
+            </div>
+        </header>
+
+        <main>
+            <!-- Device Selection -->
+            <section class="device-section">
+                <h2>📱 Device Selection</h2>
+                <div class="device-controls">
+                    <select id="device-select" disabled>
+                        <option value="">Select a device...</option>
+                    </select>
+                    <button id="refresh-devices" class="btn btn-primary">🔄 Refresh</button>
+                </div>
+                <div id="device-info" class="device-info hidden"></div>
+            </section>
+
+            <!-- Live Preview -->
+            <section class="preview-section">
+                <h2>📺 Live Preview</h2>
+                <div class="video-container">
+                    <div id="video-placeholder" class="video-placeholder">
+                        <p>Select a device to start live preview</p>
+                    </div>
+                    <video id="live-video" class="hidden" controls autoplay muted></video>
+                </div>
+                <div class="preview-controls">
+                    <button id="start-preview" class="btn btn-success" disabled>▶️ Start Preview</button>
+                    <button id="stop-preview" class="btn btn-danger hidden">⏹️ Stop Preview</button>
+                    <button id="take-snapshot" class="btn btn-info" disabled>📸 Snapshot</button>
+                </div>
+            </section>
+            <!-- PTZ Controls -->
+            <section class="ptz-section">
+                <h2>🎮 PTZ Controls</h2>
+                <div class="ptz-controls">
+                    <div class="ptz-grid">
+                        <div></div>
+                        <button id="ptz-up" class="ptz-btn" disabled>⬆️</button>
+                        <div></div>
+                        <button id="ptz-left" class="ptz-btn" disabled>⬅️</button>
+                        <button id="ptz-home" class="ptz-btn" disabled>🏠</button>
+                        <button id="ptz-right" class="ptz-btn" disabled>➡️</button>
+                        <div></div>
+                        <button id="ptz-down" class="ptz-btn" disabled>⬇️</button>
+                        <div></div>
+                    </div>
+                    <div class="ptz-settings">
+                        <label for="ptz-duration">Duration (ms):</label>
+                        <input type="range" id="ptz-duration" min="500" max="3000" value="1000">
+                        <span id="duration-value">1000ms</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Recording Controls -->
+            <section class="recording-section">
+                <h2>🎬 Recording Controls</h2>
+                <div class="recording-controls">
+                    <button id="start-recording" class="btn btn-record" disabled>🔴 Start Recording</button>
+                    <button id="stop-recording" class="btn btn-danger hidden">⏹️ Stop Recording</button>
+                    <span id="recording-time" class="recording-time hidden">00:00</span>
+                </div>
+                <div class="recording-list">
+                    <h3>📁 Local Recordings</h3>
+                    <div id="recordings-list" class="recordings-grid">
+                        <p class="no-recordings">No recordings available</p>
+                    </div>
+                    <button id="refresh-recordings" class="btn btn-secondary">🔄 Refresh Recordings</button>
+                </div>
+            </section>
+
+            <!-- Device Settings -->
+            <section class="settings-section">
+                <h2>⚙️ Device Settings</h2>
+                <div class="settings-grid">
+                    <div class="setting-group">
+                        <label for="night-vision">Night Vision:</label>
+                        <select id="night-vision" disabled>
+                            <option value="Auto">Auto</option>
+                            <option value="Color">Color</option>
+                            <option value="BlackWhite">Black & White</option>
+                        </select>
+                    </div>
+                    <div class="setting-group">
+                        <label for="motion-detection">Motion Detection:</label>
+                        <input type="checkbox" id="motion-detection" disabled>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+
+</html>

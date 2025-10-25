@@ -386,9 +386,9 @@ export class ImouRecordingManager {
    * Private method to get recording download URL (placeholder)
    */
   private async getRecordingDownloadUrl(
-    deviceId: string,
-    channelId: string,
-    recordId: string
+    _deviceId: string,
+    _channelId: string,
+    _recordId: string
   ): Promise<string> {
     // This would need to be implemented based on the actual Imou API
     // for getting download URLs for local recordings
@@ -398,7 +398,7 @@ export class ImouRecordingManager {
   /**
    * Private method to get cloud recording download URL (placeholder)
    */
-  private async getCloudRecordingDownloadUrl(recordId: string): Promise<string> {
+  private async getCloudRecordingDownloadUrl(_recordId: string): Promise<string> {
     // This would need to be implemented based on the actual Imou API
     // for getting download URLs for cloud recordings
     throw new Error('Cloud recording download URL retrieval not implemented');
