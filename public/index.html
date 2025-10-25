@@ -173,6 +173,66 @@
                 </div>
             </section>
 
+            <!-- Device Storage -->
+            <section class="storage-section">
+                <h2>💾 Device Storage</h2>
+                <div class="storage-info">
+                    <div class="storage-card">
+                        <h3>SD Card Status</h3>
+                        <div id="sdcard-status" class="status-indicator">
+                            <span class="status-dot"></span>
+                            <span class="status-text">Unknown</span>
+                        </div>
+                        <button id="refresh-storage" class="btn btn-secondary">🔄 Refresh</button>
+                        <button id="format-sdcard" class="btn btn-warning" disabled>🗂️ Format SD Card</button>
+                    </div>
+                    <div class="storage-usage">
+                        <h3>Storage Usage</h3>
+                        <div class="progress-container">
+                            <div class="progress-bar">
+                                <div id="storage-progress" class="progress-fill" style="width: 0%"></div>
+                            </div>
+                            <div class="progress-text">
+                                <span id="storage-used">0 MB</span> / <span id="storage-total">0 MB</span>
+                                (<span id="storage-percentage">0%</span> used)
+                            </div>
+                        </div>
+                        <div class="storage-details">
+                            <p><strong>Free Space:</strong> <span id="storage-free">0 MB</span></p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Message Configuration -->
+            <section class="message-section">
+                <h2>📨 Message Configuration</h2>
+                <div class="message-config">
+                    <div class="config-group">
+                        <label>Push Notifications:</label>
+                        <div class="toggle-switch">
+                            <input type="checkbox" id="message-enabled">
+                            <label for="message-enabled" class="toggle-label">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="config-group">
+                        <label for="callback-url">Callback URL:</label>
+                        <input type="url" id="callback-url" placeholder="https://your-server.com/webhook" disabled>
+                    </div>
+                    <div class="config-group">
+                        <label>Message Types:</label>
+                        <div class="checkbox-group">
+                            <label><input type="checkbox" id="alarm-messages" disabled> Alarm Messages</label>
+                            <label><input type="checkbox" id="device-status-messages" disabled> Device Status</label>
+                            <label><input type="checkbox" id="face-analysis-messages" disabled> Face Analysis</label>
+                        </div>
+                    </div>
+                    <button id="save-message-config" class="btn btn-primary" disabled>💾 Save Configuration</button>
+                </div>
+            </section>
+
             <!-- Device Settings -->
             <section class="settings-section">
                 <h2>⚙️ Device Settings</h2>
@@ -181,13 +241,21 @@
                         <label for="night-vision">Night Vision:</label>
                         <select id="night-vision" disabled>
                             <option value="Auto">Auto</option>
-                            <option value="Color">Color</option>
-                            <option value="BlackWhite">Black & White</option>
+                            <option value="Intelligent">Intelligent</option>
+                            <option value="FullColor">Full Color</option>
+                            <option value="Infrared">Infrared</option>
+                            <option value="Off">Off</option>
+                            <option value="LowLight">Low Light</option>
+                            <option value="SmartLowLight">Smart Low Light</option>
                         </select>
                     </div>
                     <div class="setting-group">
                         <label for="motion-detection">Motion Detection:</label>
                         <input type="checkbox" id="motion-detection" disabled>
+                    </div>
+                    <div class="setting-group">
+                        <label for="camera-enabled">Camera Enabled:</label>
+                        <input type="checkbox" id="camera-enabled" disabled>
                     </div>
                 </div>
             </section>

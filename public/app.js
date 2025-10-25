@@ -56,6 +56,7 @@ class ImouControlPanel {
         // Settings
         document.getElementById('night-vision').addEventListener('change', (e) => this.setNightVision(e.target.value));
         document.getElementById('motion-detection').addEventListener('change', (e) => this.setMotionDetection(e.target.checked));
+        document.getElementById('camera-enabled').addEventListener('change', (e) => this.setCameraStatus(e.target.checked));
 
         // Add device modal events
         document.getElementById('close-modal').addEventListener('click', () => this.hideAddDeviceModal());
@@ -214,6 +215,7 @@ class ImouControlPanel {
         // Enable settings
         document.getElementById('night-vision').disabled = false;
         document.getElementById('motion-detection').disabled = false;
+        document.getElementById('camera-enabled').disabled = false;
     }
 
     disableControls() {
@@ -580,7 +582,7 @@ class ImouControlPanel {
             const response = await fetch(`${this.apiBase}/devices/${this.selectedDevice.deviceId}/channels/${this.selectedChannel.channelId}/motion-detection`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ enabled })
+                body: JSON.stringify({ enable: enabled })
             });
 
             const data = await response.json();
@@ -594,6 +596,55 @@ class ImouControlPanel {
         } catch (error) {
             console.error('Error setting motion detection:', error);
             this.showError('Error setting motion detection');
+        }
+    }
+
+    async setCameraStatus(enabled) {
+        if (!this.selectedDevice || !this.selectedChannel) return;
+
+        try {
+            const response = await fetch(`${this.apiBase}/devices/${this.selectedDevice.deviceId}/channels/${this.selectedChannel.channelId}/camera-status`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ enable: enabled })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                this.showSuccess(`Camera ${enabled ? 'enabled' : 'disabled'}`);
+            } else {
+                console.error('Failed to set camera status:', data.error);
+                this.showError('Failed to set camera status');
+            }
+        } catch (error) {
+            console.error('Error setting camera status:', error);
+            this.showError('Error setting camera status');
+        }
+    }
+
+    async loadDeviceSettings() {
+        if (!this.selectedDevice || !this.selectedChannel) return;
+
+        try {
+            // Load night vision mode
+            const nightVisionResponse = await fetch(`${this.apiBase}/devices/${this.selectedDevice.deviceId}/channels/${this.selectedChannel.channelId}/night-vision`);
+            const nightVisionData = await nightVisionResponse.json();
+            
+            if (nightVisionData.success) {
+                document.getElementById('night-vision').value = nightVisionData.mode || 'Auto';
+            }
+
+            // Load camera status
+            const cameraResponse = await fetch(`${this.apiBase}/devices/${this.selectedDevice.deviceId}/channels/${this.selectedChannel.channelId}/camera-status`);
+            const cameraData = await cameraResponse.json();
+            
+            if (cameraData.success) {
+                document.getElementById('camera-enabled').checked = cameraData.status.enable || false;
+            }
+
+        } catch (error) {
+            console.error('Error loading device settings:', error);
         }
     }
 

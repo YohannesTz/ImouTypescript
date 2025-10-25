@@ -22,8 +22,12 @@ export const API_ENDPOINTS = {
   SET_DEVICE_STATUS: '/openapi/setDeviceCameraStatus',
   GET_DEVICE_NIGHT_VISION_MODE: '/openapi/getNightVisionMode',
   SET_DEVICE_NIGHT_VISION_MODE: '/openapi/setNightVisionMode',
-  DEVICE_STORAGE: '/openapi/deviceStorage',
-  DEVICE_SD_CARD_STATUS: '/openapi/deviceSdcardStatus',
+  GET_DEVICE_OSD: '/openapi/queryDeviceOsd',
+  SET_DEVICE_OSD: '/openapi/setDeviceOsd',
+  GET_FRAME_REVERSE_STATUS: '/openapi/frameReverseStatus',
+  SET_FRAME_REVERSE_STATUS: '/openapi/modifyFrameReverseStatus',
+  GET_FILL_LIGHT_SENSITIVITY: '/openapi/getFillLightSensitivity',
+  SET_FILL_LIGHT_SENSITIVITY: '/openapi/setFillLightSensitivity',
   
   // Live Streaming
   BIND_DEVICE_LIVE: '/openapi/bindDeviceLive',
@@ -34,6 +38,15 @@ export const API_ENDPOINTS = {
   MODIFY_LIVE_PLAN_STATUS: '/openapi/modifyLivePlanStatus',
   MODIFY_LIVE_PLAN: '/openapi/modifyLivePlan',
   GET_KIT_TOKEN: '/openapi/getKitToken',
+  
+  // Device Storage
+  DEVICE_STORAGE: '/openapi/deviceStorage',
+  DEVICE_SDCARD_STATUS: '/openapi/deviceSdcardStatus',
+  RECOVER_SDCARD: '/openapi/recoverSDCard',
+  
+  // Message Push
+  SET_MESSAGE_CALLBACK: '/openapi/setMessageCallback',
+  GET_MESSAGE_CALLBACK: '/openapi/getMessageCallback',
   
   // Local Recording
   QUERY_LOCAL_RECORDS: '/openapi/queryLocalRecords',
@@ -77,10 +90,6 @@ export const API_ENDPOINTS = {
   GET_IOT_DEVICE_PROPERTIES: '/openapi/getIotDeviceProperties',
   SET_IOT_DEVICE_PROPERTIES: '/openapi/setIotDeviceProperties',
   IOT_DEVICE_CONTROL: '/openapi/iotDeviceControl',
-  
-  // Message Push
-  SET_MESSAGE_CALLBACK: '/openapi/setMessageCallback',
-  GET_MESSAGE_CALLBACK: '/openapi/getMessageCallback'
 } as const;
 
 // Error codes

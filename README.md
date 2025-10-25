@@ -492,7 +492,10 @@ The package includes a complete web-based control panel for managing your Imou d
 - **PTZ Controls**: Pan, tilt, and zoom with on-screen controls
 - **Recording**: Start/stop local recordings with FFmpeg integration
 - **Snapshots**: Capture and save still images
-- **Device Settings**: Configure night vision, motion detection, and other settings
+- **Device Storage**: Monitor SD card status, usage, and format storage with visual progress bars
+- **Message Configuration**: Set up webhook notifications for device events (alarm, device status, face analysis)
+- **Device Settings**: Configure night vision modes, motion detection, camera status, and more
+- **Advanced Configuration**: OSD settings, frame reverse, fill light sensitivity
 - **File Management**: Browse and download recorded videos and snapshots
 
 ### Access the Web Interface
@@ -509,6 +512,28 @@ npm run server
 3. Use the "➕ Add Device" button to bind new devices to your account
 
 For detailed device management instructions, see [DEVICE_MANAGEMENT.md](./DEVICE_MANAGEMENT.md).
+
+For device storage and message configuration, see [DEVICE_STORAGE_AND_MESSAGING.md](./DEVICE_STORAGE_AND_MESSAGING.md).
+
+### New API Endpoints
+
+The server now includes comprehensive device configuration endpoints:
+
+**Device Storage:**
+- `GET /api/devices/:deviceId/storage` - Get storage capacity with progress info
+- `GET /api/devices/:deviceId/sdcard-status` - Get SD card status
+- `POST /api/devices/:deviceId/format-sdcard` - Format SD card
+
+**Message Configuration:**
+- `GET /api/message-callback` - Get webhook configuration
+- `POST /api/message-callback` - Set webhook configuration
+
+**Device Settings:**
+- `GET /api/devices/:deviceId/channels/:channelId/night-vision` - Get night vision mode
+- `POST /api/devices/:deviceId/channels/:channelId/night-vision` - Set night vision mode
+- `POST /api/devices/:deviceId/channels/:channelId/motion-detection` - Set motion detection
+- `GET /api/devices/:deviceId/channels/:channelId/camera-status` - Get camera status
+- `POST /api/devices/:deviceId/channels/:channelId/camera-status` - Set camera status
 
 ## Examples
 

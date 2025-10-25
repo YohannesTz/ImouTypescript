@@ -233,6 +233,34 @@ export interface KitTokenResponse {
   expireTime: number;
 }
 
+// Device Storage types
+export interface DeviceStorageResponse {
+  totalBytes: number;
+  usedBytes: number;
+}
+
+export interface DeviceSDCardStatusResponse {
+  status: 'empty' | 'normal' | 'abnormal' | 'recovering';
+}
+
+export interface RecoverSDCardResponse {
+  result: 'start-recover' | 'no-sdcard' | 'in-recover' | 'sdcard-error';
+}
+
+// Message Push types
+export interface MessageCallbackParams {
+  status: 'on' | 'off';
+  callbackUrl?: string;
+  callbackFlag?: string; // alarm,deviceStatus,numberstat,faceAnalysis
+  basePush?: string; // "1": push; "2": no push
+}
+
+export interface MessageCallbackResponse {
+  status: string;
+  callbackUrl: string;
+  callbackFlag: string;
+}
+
 // Recording types
 export interface LocalRecord {
   recordId: string;
@@ -319,6 +347,70 @@ export interface CloudRecordsResponse {
 
 export interface CloudStorageListResponse {
   strategies: CloudStorageStrategy[];
+}
+
+// Device Configuration types
+export interface NightVisionModeResponse {
+  mode: string;
+  modes: string[];
+}
+
+export interface NightVisionModeParams {
+  deviceId: string;
+  channelId: string;
+  mode: string;
+}
+
+export interface AlarmStatusParams {
+  deviceId: string;
+  channelId: string;
+  enable: boolean;
+}
+
+export interface DeviceCameraStatusResponse {
+  enable: boolean;
+}
+
+export interface DeviceCameraStatusParams {
+  deviceId: string;
+  channelId: string;
+  enable: boolean;
+}
+
+export interface DeviceOSDParams {
+  deviceId: string;
+  channelId: string;
+  osdInfo: {
+    enable: boolean;
+    text?: string;
+    position?: string;
+  };
+}
+
+export interface DeviceOSDResponse {
+  enable: boolean;
+  text: string;
+  position: string;
+}
+
+export interface FrameReverseParams {
+  deviceId: string;
+  channelId: string;
+  enable: boolean;
+}
+
+export interface FrameReverseResponse {
+  enable: boolean;
+}
+
+export interface FillLightSensitivityParams {
+  deviceId: string;
+  channelId: string;
+  sensitivity: number;
+}
+
+export interface FillLightSensitivityResponse {
+  sensitivity: number;
 }
 
 // Configuration types

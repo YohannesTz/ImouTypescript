@@ -225,6 +225,111 @@ app.post('/api/devices/:deviceId/channels/:channelId/recording/stop', async (req
   }
 });
 
+// === DEVICE STORAGE ENDPOINTS ===
+
+// Get device storage information
+app.get('/api/devices/:deviceId/storage', async (req, res) => {
+  try {
+    const { deviceId } = req.params;
+    
+    const storage = await imouClient.deviceManager.getDeviceStorage(deviceId);
+    
+    res.json({
+      success: true,
+      storage: {
+        totalBytes: storage.totalBytes,
+        usedBytes: storage.usedBytes,
+        freeBytes: storage.totalBytes - storage.usedBytes,
+        usagePercentage: Math.round((storage.usedBytes / storage.totalBytes) * 100)
+      }
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// Get device SD card status
+app.get('/api/devices/:deviceId/sdcard-status', async (req, res) => {
+  try {
+    const { deviceId } = req.params;
+    
+    const sdStatus = await imouClient.deviceManager.getDeviceSDCardStatus(deviceId);
+    
+    res.json({
+      success: true,
+      status: sdStatus.status
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// Format device SD card
+app.post('/api/devices/:deviceId/format-sdcard', async (req, res) => {
+  try {
+    const { deviceId } = req.params;
+    
+    const result = await imouClient.deviceManager.formatDeviceSDCard(deviceId);
+    
+    res.json({
+      success: true,
+      result: result.result,
+      message: 'SD card format initiated'
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// === MESSAGE CALLBACK ENDPOINTS ===
+
+// Set message callback configuration
+app.post('/api/message-callback', async (req, res) => {
+  try {
+    const { status, callbackUrl, callbackFlag, basePush } = req.body;
+    
+    if (!status) {
+      return res.status(400).json({
+        success: false,
+        error: 'Status is required (on/off)'
+      });
+    }
+
+    await imouClient.deviceManager.setMessageCallback({
+      status,
+      callbackUrl,
+      callbackFlag,
+      basePush
+    });
+    
+    res.json({
+      success: true,
+      message: 'Message callback configuration updated'
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// Get message callback configuration
+app.get('/api/message-callback', async (req, res) => {
+  try {
+    const callback = await imouClient.deviceManager.getMessageCallback();
+    
+    res.json({
+      success: true,
+      callback
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
 // === DEVICE SETTINGS ENDPOINTS ===
 
 // Get night vision mode
@@ -237,6 +342,76 @@ app.get('/api/devices/:deviceId/channels/:channelId/night-vision', async (req, r
     res.json({
       success: true,
       mode: result.mode
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// Set night vision mode
+app.post('/api/devices/:deviceId/channels/:channelId/night-vision', async (req, res) => {
+  try {
+    const { deviceId, channelId } = req.params;
+    const { mode } = req.body;
+    
+    await imouClient.deviceManager.setDeviceNightVisionMode({ deviceId, channelId, mode });
+    
+    res.json({
+      success: true,
+      message: 'Night vision mode updated'
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// Set motion detection status
+app.post('/api/devices/:deviceId/channels/:channelId/motion-detection', async (req, res) => {
+  try {
+    const { deviceId, channelId } = req.params;
+    const { enable } = req.body;
+    
+    await imouClient.deviceManager.setAlarmStatus({ deviceId, channelId, enable });
+    
+    res.json({
+      success: true,
+      message: 'Motion detection status updated'
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// Get camera status
+app.get('/api/devices/:deviceId/channels/:channelId/camera-status', async (req, res) => {
+  try {
+    const { deviceId, channelId } = req.params;
+    const status = await imouClient.deviceManager.getCameraStatus(deviceId, channelId);
+    
+    res.json({
+      success: true,
+      status
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// Set camera status
+app.post('/api/devices/:deviceId/channels/:channelId/camera-status', async (req, res) => {
+  try {
+    const { deviceId, channelId } = req.params;
+    const { enable } = req.body;
+    
+    await imouClient.deviceManager.setCameraStatus({ deviceId, channelId, enable });
+    
+    res.json({
+      success: true,
+      message: 'Camera status updated'
     });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
@@ -886,6 +1061,16 @@ app.listen(PORT, () => {
   console.log('  GET  /api/devices/:deviceId/binding-status - Check device binding');
   console.log('  GET  /api/devices/:deviceId - Get device details');
   console.log('  GET  /api/devices/:deviceId/channels/:channelId/kit-token - Get KitToken for player');
+  console.log('  GET  /api/devices/:deviceId/storage - Get device storage info');
+  console.log('  GET  /api/devices/:deviceId/sdcard-status - Get SD card status');
+  console.log('  POST /api/devices/:deviceId/format-sdcard - Format SD card');
+  console.log('  GET  /api/message-callback - Get message callback config');
+  console.log('  POST /api/message-callback - Set message callback config');
+  console.log('  GET  /api/devices/:deviceId/channels/:channelId/night-vision - Get night vision mode');
+  console.log('  POST /api/devices/:deviceId/channels/:channelId/night-vision - Set night vision mode');
+  console.log('  POST /api/devices/:deviceId/channels/:channelId/motion-detection - Set motion detection');
+  console.log('  GET  /api/devices/:deviceId/channels/:channelId/camera-status - Get camera status');
+  console.log('  POST /api/devices/:deviceId/channels/:channelId/camera-status - Set camera status');
   console.log('  GET  /api/devices/:deviceId/channels/:channelId/recordings - Get recordings');
   console.log('  POST /api/devices/:deviceId/channels/:channelId/recordings/:recordId/download - Download recording');
   console.log('  POST /api/devices/:deviceId/channels/:channelId/recordings/batch-download - Batch download');

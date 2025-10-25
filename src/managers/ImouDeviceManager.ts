@@ -17,7 +17,20 @@ import {
   IoTControlParams,
   DevicePowerInfo,
   PTZOperation,
-  NightVisionMode
+  NightVisionMode,
+  DeviceSDCardStatusResponse,
+  RecoverSDCardResponse,
+  MessageCallbackParams,
+  MessageCallbackResponse,
+  AlarmStatusParams,
+  DeviceCameraStatusResponse,
+  DeviceCameraStatusParams,
+  DeviceOSDParams,
+  DeviceOSDResponse,
+  FrameReverseParams,
+  FrameReverseResponse,
+  FillLightSensitivityParams,
+  FillLightSensitivityResponse
 } from '../types';
 import {
   API_ENDPOINTS,
@@ -28,14 +41,14 @@ import {
  * Device manager for handling device operations
  */
 export class ImouDeviceManager {
-  constructor(private readonly apiClient: ImouOpenApiClient) {}
+  constructor(private readonly apiClient: ImouOpenApiClient) { }
 
   /**
    * Get list of devices with pagination
    */
   async getDevices(params: PaginationParams = {}): Promise<ImouDevice[]> {
     const { page = 1, pageSize = 10 } = params;
-    
+
     const requestParams = {
       [PARAM_KEYS.PAGE]: page,
       [PARAM_KEYS.PAGE_SIZE]: pageSize
@@ -84,7 +97,7 @@ export class ImouDeviceManager {
 
       // Set channels
       if (deviceData.channelList) {
-        const channels = deviceData.channelList.map(channelData => 
+        const channels = deviceData.channelList.map(channelData =>
           new ImouChannel(
             String(channelData.channelId),
             channelData.channelName,
@@ -213,19 +226,7 @@ export class ImouDeviceManager {
     await this.apiClient.requestApi(API_ENDPOINTS.SET_DEVICE_NIGHT_VISION_MODE, requestParams);
   }
 
-  /**
-   * Get device storage information
-   */
-  async getDeviceStorage(deviceId: string): Promise<DeviceStorageResponse> {
-    const requestParams = {
-      [PARAM_KEYS.DEVICE_ID]: deviceId
-    };
 
-    return this.apiClient.requestApi<DeviceStorageResponse>(
-      API_ENDPOINTS.DEVICE_STORAGE,
-      requestParams
-    );
-  }
 
   /**
    * Restart device
@@ -320,16 +321,7 @@ export class ImouDeviceManager {
     await this.apiClient.requestApi(API_ENDPOINTS.SET_IOT_DEVICE_PROPERTIES, requestParams);
   }
 
-  /**
-   * Get device SD card status
-   */
-  async getDeviceSDCardStatus(deviceId: string): Promise<Record<string, unknown>> {
-    const requestParams = {
-      [PARAM_KEYS.DEVICE_ID]: deviceId
-    };
 
-    return this.apiClient.requestApi(API_ENDPOINTS.DEVICE_SD_CARD_STATUS, requestParams);
-  }
 
   /**
    * Control IoT device
@@ -460,5 +452,233 @@ export class ImouDeviceManager {
    */
   async bindDeviceWithSecurityCode(deviceId: string, securityCode: string): Promise<void> {
     await this.bindDevice(deviceId, securityCode);
+  }
+
+  /**
+   * Get device storage capacity information
+   */
+  async getDeviceStorage(deviceId: string): Promise<DeviceStorageResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: deviceId
+    };
+
+    return this.apiClient.requestApi<DeviceStorageResponse>(
+      API_ENDPOINTS.DEVICE_STORAGE,
+      requestParams
+    );
+  }
+
+  /**
+   * Get device SD card status
+   */
+  async getDeviceSDCardStatus(deviceId: string): Promise<DeviceSDCardStatusResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: deviceId
+    };
+
+    return this.apiClient.requestApi<DeviceSDCardStatusResponse>(
+      API_ENDPOINTS.DEVICE_SDCARD_STATUS,
+      requestParams
+    );
+  }
+
+  /**
+   * Format device SD card
+   */
+  async formatDeviceSDCard(deviceId: string): Promise<RecoverSDCardResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: deviceId
+    };
+
+    return this.apiClient.requestApi<RecoverSDCardResponse>(
+      API_ENDPOINTS.RECOVER_SDCARD,
+      requestParams
+    );
+  }
+
+  /**
+   * Set message callback configuration
+   */
+  async setMessageCallback(params: MessageCallbackParams): Promise<void> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      status: params.status,
+      ...(params.callbackUrl && { callbackUrl: params.callbackUrl }),
+      ...(params.callbackFlag && { callbackFlag: params.callbackFlag }),
+      ...(params.basePush && { basePush: params.basePush })
+    };
+
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.SET_MESSAGE_CALLBACK,
+      requestParams
+    );
+  }
+
+  /**
+   * Get message callback configuration
+   */
+  async getMessageCallback(): Promise<MessageCallbackResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token
+    };
+
+    return this.apiClient.requestApi<MessageCallbackResponse>(
+      API_ENDPOINTS.GET_MESSAGE_CALLBACK,
+      requestParams
+    );
+  }
+
+  // === DEVICE CONFIGURATION METHODS ===
+
+  /**
+   * Get device OSD configuration
+   */
+  async getDeviceOSD(deviceId: string, channelId: string): Promise<DeviceOSDResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: channelId
+    };
+
+    return this.apiClient.requestApi<DeviceOSDResponse>(
+      API_ENDPOINTS.GET_DEVICE_OSD,
+      requestParams
+    );
+  }
+
+  /**
+   * Set device OSD configuration
+   */
+  async setDeviceOSD(params: DeviceOSDParams): Promise<void> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: params.channelId,
+      osdInfo: params.osdInfo
+    };
+
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.SET_DEVICE_OSD,
+      requestParams
+    );
+  }
+
+  /**
+   * Get frame reverse status
+   */
+  async getFrameReverseStatus(deviceId: string, channelId: string): Promise<FrameReverseResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: channelId
+    };
+
+    return this.apiClient.requestApi<FrameReverseResponse>(
+      API_ENDPOINTS.GET_FRAME_REVERSE_STATUS,
+      requestParams
+    );
+  }
+
+  /**
+   * Set frame reverse status
+   */
+  async setFrameReverseStatus(params: FrameReverseParams): Promise<void> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: params.channelId,
+      [PARAM_KEYS.ENABLE]: params.enable
+    };
+
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.SET_FRAME_REVERSE_STATUS,
+      requestParams
+    );
+  }
+
+  /**
+   * Get fill light sensitivity
+   */
+  async getFillLightSensitivity(deviceId: string, channelId: string): Promise<FillLightSensitivityResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: channelId
+    };
+
+    return this.apiClient.requestApi<FillLightSensitivityResponse>(
+      API_ENDPOINTS.GET_FILL_LIGHT_SENSITIVITY,
+      requestParams
+    );
+  }
+
+  /**
+   * Set fill light sensitivity
+   */
+  async setFillLightSensitivity(params: FillLightSensitivityParams): Promise<void> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: params.channelId,
+      sensitivity: params.sensitivity
+    };
+
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.SET_FILL_LIGHT_SENSITIVITY,
+      requestParams
+    );
+  }
+
+  /**
+   * Set device alarm status (motion detection) - Enhanced version
+   */
+  async setAlarmStatus(params: AlarmStatusParams): Promise<void> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: params.channelId,
+      [PARAM_KEYS.ENABLE]: params.enable
+    };
+
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.MODIFY_DEVICE_ALARM_STATUS,
+      requestParams
+    );
+  }
+
+  /**
+   * Get device camera status - Enhanced version
+   */
+  async getCameraStatus(deviceId: string, channelId: string): Promise<DeviceCameraStatusResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: channelId
+    };
+
+    return this.apiClient.requestApi<DeviceCameraStatusResponse>(
+      API_ENDPOINTS.GET_DEVICE_STATUS,
+      requestParams
+    );
+  }
+
+  /**
+   * Set device camera status - Enhanced version
+   */
+  async setCameraStatus(params: DeviceCameraStatusParams): Promise<void> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: params.channelId,
+      [PARAM_KEYS.ENABLE]: params.enable
+    };
+
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.SET_DEVICE_STATUS,
+      requestParams
+    );
   }
 }
