@@ -1,10 +1,23 @@
 import { ImouOpenApiClient } from '../client/ImouOpenApiClient';
 import {
-  SubAccount,
-  SubAccountToken,
-  SubAccountPermission,
-  SubAccountListResponse,
-  PaginationParams
+  CreateSubAccountParams,
+  CreateSubAccountResponse,
+  DeleteSubAccountParams,
+  ListSubAccountParams,
+  ListSubAccountResponse,
+  SubAccountTokenParams,
+  SubAccountTokenResponse,
+  GetOpenIdByAccountParams,
+  GetOpenIdByAccountResponse,
+  AddPolicyParams,
+  ClearPolicyParams,
+  QueryDevicePermissionParams,
+  QueryDevicePermissionResponse,
+  DeleteDevicePermissionParams,
+  ListSubAccountDeviceParams,
+  ListSubAccountDeviceResponse,
+  SubAccountPolicy,
+  PolicyStatement
 } from '../types';
 import {
   API_ENDPOINTS,
@@ -13,20 +26,21 @@ import {
 
 /**
  * Sub-account manager for handling sub-account operations
+ * Provides secure authorization management without exposing main AccessToken
  */
 export class ImouSubAccountManager {
-  constructor(private readonly apiClient: ImouOpenApiClient) {}
+  constructor(private readonly apiClient: ImouOpenApiClient) { }
 
   /**
-   * Create a sub-account
+   * Create a sub-account using mobile phone number or email
    */
-  async createSubAccount(account: string): Promise<{ openId: string }> {
+  async createSubAccount(params: CreateSubAccountParams): Promise<CreateSubAccountResponse> {
     const requestParams = {
       [PARAM_KEYS.TOKEN]: this.apiClient.token,
-      account: account
+      account: params.account
     };
 
-    return this.apiClient.requestApi<{ openId: string }>(
+    return this.apiClient.requestApi<CreateSubAccountResponse>(
       API_ENDPOINTS.CREATE_SUB_ACCOUNT,
       requestParams
     );
@@ -35,201 +49,249 @@ export class ImouSubAccountManager {
   /**
    * Delete a sub-account
    */
-  async deleteSubAccount(openId: string): Promise<void> {
+  async deleteSubAccount(params: DeleteSubAccountParams): Promise<void> {
     const requestParams = {
       [PARAM_KEYS.TOKEN]: this.apiClient.token,
-      openid: openId
+      openid: params.openid
     };
 
-    await this.apiClient.requestApi(API_ENDPOINTS.DELETE_SUB_ACCOUNT, requestParams);
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.DELETE_SUB_ACCOUNT,
+      requestParams
+    );
   }
 
   /**
    * Get list of sub-accounts with pagination
    */
-  async listSubAccounts(params: PaginationParams = {}): Promise<SubAccount[]> {
-    const { page = 1, pageSize = 10 } = params;
-    
+  async listSubAccounts(params: ListSubAccountParams = {}): Promise<ListSubAccountResponse> {
+    const { pageNo = 1, pageSize = 10 } = params;
+
     const requestParams = {
       [PARAM_KEYS.TOKEN]: this.apiClient.token,
-      [PARAM_KEYS.PAGE]: page,
-      [PARAM_KEYS.PAGE_SIZE]: pageSize
+      pageNo,
+      pageSize
     };
 
-    const data = await this.apiClient.requestApi<SubAccountListResponse>(
+    return this.apiClient.requestApi<ListSubAccountResponse>(
       API_ENDPOINTS.LIST_SUB_ACCOUNT,
       requestParams
     );
-
-    if (data.count === 0) {
-      return [];
-    }
-
-    // If we got the full page size, there might be more sub-accounts
-    if (data.count === pageSize) {
-      const nextPageSubAccounts = await this.listSubAccounts({ page: page + 1, pageSize });
-      data.subAccounts.push(...nextPageSubAccounts);
-    }
-
-    return data.subAccounts;
   }
 
   /**
-   * Get sub-account token
+   * Get sub-account token for API access
    */
-  async getSubAccountToken(openId: string): Promise<SubAccountToken> {
+  async getSubAccountToken(params: SubAccountTokenParams): Promise<SubAccountTokenResponse> {
     const requestParams = {
       [PARAM_KEYS.TOKEN]: this.apiClient.token,
-      openid: openId
+      openid: params.openid
     };
 
-    return this.apiClient.requestApi<SubAccountToken>(
+    return this.apiClient.requestApi<SubAccountTokenResponse>(
       API_ENDPOINTS.SUB_ACCOUNT_TOKEN,
       requestParams
     );
   }
 
   /**
-   * Add permissions to sub-account
+   * Get openId by sub-account (mobile/email)
    */
-  async addPolicy(openId: string, permissions: SubAccountPermission[]): Promise<void> {
+  async getOpenIdByAccount(params: GetOpenIdByAccountParams): Promise<GetOpenIdByAccountResponse> {
     const requestParams = {
       [PARAM_KEYS.TOKEN]: this.apiClient.token,
-      openid: openId,
-      policy: permissions
+      account: params.account
     };
 
-    await this.apiClient.requestApi(API_ENDPOINTS.ADD_POLICY, requestParams);
-  }
-
-  /**
-   * Clear sub-account authorization policy
-   */
-  async clearPolicy(openId: string): Promise<void> {
-    const requestParams = {
-      [PARAM_KEYS.TOKEN]: this.apiClient.token,
-      openid: openId
-    };
-
-    await this.apiClient.requestApi(API_ENDPOINTS.CLEAR_POLICY, requestParams);
-  }
-
-  /**
-   * Query device permissions of sub-account
-   */
-  async queryDevicePermission(
-    openId: string,
-    deviceId: string,
-    channelId?: string
-  ): Promise<SubAccountPermission[]> {
-    const requestParams = {
-      [PARAM_KEYS.TOKEN]: this.apiClient.token,
-      openid: openId,
-      [PARAM_KEYS.DEVICE_ID]: deviceId,
-      ...(channelId && { [PARAM_KEYS.CHANNEL_ID]: channelId })
-    };
-
-    const response = await this.apiClient.requestApi<{ permissions: SubAccountPermission[] }>(
-      API_ENDPOINTS.QUERY_DEVICE_PERMISSION,
-      requestParams
-    );
-
-    return response.permissions || [];
-  }
-
-  /**
-   * Delete sub-account device permission
-   */
-  async deleteDevicePermission(
-    openId: string,
-    deviceId: string,
-    channelId?: string
-  ): Promise<void> {
-    const requestParams = {
-      [PARAM_KEYS.TOKEN]: this.apiClient.token,
-      openid: openId,
-      [PARAM_KEYS.DEVICE_ID]: deviceId,
-      ...(channelId && { [PARAM_KEYS.CHANNEL_ID]: channelId })
-    };
-
-    await this.apiClient.requestApi(API_ENDPOINTS.DELETE_DEVICE_PERMISSION, requestParams);
-  }
-
-  /**
-   * List devices with permissions for sub-account
-   */
-  async listSubAccountDevices(
-    openId: string,
-    params: PaginationParams = {}
-  ): Promise<string[]> {
-    const { page = 1, pageSize = 10 } = params;
-    
-    const requestParams = {
-      [PARAM_KEYS.TOKEN]: this.apiClient.token,
-      openid: openId,
-      [PARAM_KEYS.PAGE]: page,
-      [PARAM_KEYS.PAGE_SIZE]: pageSize
-    };
-
-    const response = await this.apiClient.requestApi<{ deviceIds: string[] }>(
-      API_ENDPOINTS.LIST_SUB_ACCOUNT_DEVICE,
-      requestParams
-    );
-
-    return response.deviceIds || [];
-  }
-
-  /**
-   * Get openId by sub-account
-   */
-  async getOpenIdByAccount(account: string): Promise<{ openId: string }> {
-    const requestParams = {
-      [PARAM_KEYS.TOKEN]: this.apiClient.token,
-      account: account
-    };
-
-    return this.apiClient.requestApi<{ openId: string }>(
+    return this.apiClient.requestApi<GetOpenIdByAccountResponse>(
       API_ENDPOINTS.GET_OPEN_ID_BY_ACCOUNT,
       requestParams
     );
   }
 
   /**
-   * Convenience method to create sub-account with permissions
+   * Add permissions to sub-account
+   * Maximum 10 devices or channels can be authorized per request
    */
-  async createSubAccountWithPermissions(
+  async addPolicy(params: AddPolicyParams): Promise<void> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      openid: params.openid,
+      policy: params.policy
+    };
+
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.ADD_POLICY,
+      requestParams
+    );
+  }
+
+  /**
+   * Clear all authorization policies of sub-account
+   * Does not delete the sub-account itself
+   */
+  async clearPolicy(params: ClearPolicyParams): Promise<void> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      openid: params.openid
+    };
+
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.CLEAR_POLICY,
+      requestParams
+    );
+  }
+
+  /**
+   * Query device permissions of sub-account
+   */
+  async queryDevicePermission(params: QueryDevicePermissionParams): Promise<QueryDevicePermissionResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      openid: params.openid,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      ...(params.channelId && { [PARAM_KEYS.CHANNEL_ID]: params.channelId })
+    };
+
+    return this.apiClient.requestApi<QueryDevicePermissionResponse>(
+      API_ENDPOINTS.QUERY_DEVICE_PERMISSION,
+      requestParams
+    );
+  }
+
+  /**
+   * Delete device permission of sub-account
+   */
+  async deleteDevicePermission(params: DeleteDevicePermissionParams): Promise<void> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      openid: params.openid,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      ...(params.channelId && { [PARAM_KEYS.CHANNEL_ID]: params.channelId })
+    };
+
+    await this.apiClient.requestApi(
+      API_ENDPOINTS.DELETE_DEVICE_PERMISSION,
+      requestParams
+    );
+  }
+
+  /**
+   * List devices with permissions for sub-account
+   */
+  async listSubAccountDevices(params: ListSubAccountDeviceParams): Promise<ListSubAccountDeviceResponse> {
+    const { pageNo = 1, pageSize = 10 } = params;
+
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      openid: params.openid,
+      pageNo,
+      pageSize
+    };
+
+    return this.apiClient.requestApi<ListSubAccountDeviceResponse>(
+      API_ENDPOINTS.LIST_SUB_ACCOUNT_DEVICE,
+      requestParams
+    );
+  }
+
+  // === CONVENIENCE METHODS ===
+
+  /**
+   * Create sub-account with device permissions
+   */
+  async createSubAccountWithDeviceAccess(
     account: string,
-    permissions: SubAccountPermission[]
-  ): Promise<{ openId: string; accessToken: string }> {
+    deviceId: string,
+    permissions: string[] = ['Real'], // Default: Live view only
+    channelId?: string
+  ): Promise<{ openid: string; accessToken: string }> {
     // Create sub-account
-    const { openId } = await this.createSubAccount(account);
+    const createResult = await this.createSubAccount({ account });
     
-    // Add permissions
-    await this.addPolicy(openId, permissions);
-    
-    // Get token
-    const tokenInfo = await this.getSubAccountToken(openId);
-    
+    try {
+      // Add device permissions
+      const resource = channelId ? `cam:${deviceId}:${channelId}` : `dev:${deviceId}`;
+      await this.addPolicy({
+        openid: createResult.openid,
+        policy: {
+          statement: [{
+            permission: permissions.join(','),
+            resource: [resource]
+          }]
+        }
+      });
+
+      // Get access token
+      const tokenResult = await this.getSubAccountToken({ openid: createResult.openid });
+
+      return {
+        openid: createResult.openid,
+        accessToken: tokenResult.accessToken
+      };
+    } catch (error) {
+      // Cleanup: delete sub-account if permission assignment fails
+      await this.deleteSubAccount({ openid: createResult.openid });
+      throw error;
+    }
+  }
+
+  /**
+   * Grant multiple device access to existing sub-account
+   */
+  async grantMultipleDeviceAccess(
+    openid: string,
+    devices: Array<{ deviceId: string; channelId?: string; permissions: string[] }>
+  ): Promise<void> {
+    // Split into batches of 10 (API limit)
+    const batches = [];
+    for (let i = 0; i < devices.length; i += 10) {
+      batches.push(devices.slice(i, i + 10));
+    }
+
+    for (const batch of batches) {
+      const statements: PolicyStatement[] = batch.map(device => ({
+        permission: device.permissions.join(','),
+        resource: [device.channelId ? `cam:${device.deviceId}:${device.channelId}` : `dev:${device.deviceId}`]
+      }));
+
+      await this.addPolicy({
+        openid,
+        policy: { statement: statements }
+      });
+    }
+  }
+
+  /**
+   * Create policy for common permission scenarios
+   */
+  static createPolicy(scenario: 'live-only' | 'full-control' | 'ptz-control' | 'playback-only', resources: string[]): SubAccountPolicy {
+    const permissionMap = {
+      'live-only': 'Real',
+      'full-control': 'Real,Ptz,Talk,Config,RecordReplay',
+      'ptz-control': 'Real,Ptz',
+      'playback-only': 'RecordReplay'
+    };
+
     return {
-      openId,
-      accessToken: tokenInfo.accessToken
+      statement: [{
+        permission: permissionMap[scenario],
+        resource: resources
+      }]
     };
   }
 
   /**
-   * Convenience method to grant device access to sub-account
+   * Validate sub-account permissions for device
    */
-  async grantDeviceAccess(
-    openId: string,
-    deviceId: string,
-    channelId: string,
-    permissions: ('Live' | 'RecordReplay' | 'Config' | 'Control')[] = ['Live']
-  ): Promise<void> {
-    const devicePermissions: SubAccountPermission[] = permissions.map(permission => ({
-      permission,
-      resource: `cam:${deviceId}:${channelId}`
-    }));
-
-    await this.addPolicy(openId, devicePermissions);
+  async validateSubAccountAccess(openid: string, deviceId: string, requiredPermissions: string[]): Promise<boolean> {
+    try {
+      const result = await this.queryDevicePermission({ openid, deviceId });
+      return requiredPermissions.every(permission => 
+        result.permissions.some(p => p.includes(permission))
+      );
+    } catch (error) {
+      return false;
+    }
   }
 }

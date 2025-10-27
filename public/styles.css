@@ -1309,4 +1309,439 @@ vanced Configuration Styles */
     border-radius: 6px;
     padding: 10px;
     margin: 10px 0;
+}/* Sub-
+Account Management Section */
+.subaccount-section {
+    background: rgba(255, 255, 255, 0.95);
+    padding: 20px;
+    border-radius: 15px;
+    margin-bottom: 20px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+    backdrop-filter: blur(10px);
+}
+
+.subaccount-controls {
+    margin-bottom: 30px;
+}
+
+.create-subaccount {
+    background: #f8f9fa;
+    padding: 20px;
+    border-radius: 10px;
+    border: 2px solid #e9ecef;
+}
+
+.create-subaccount h3 {
+    margin-top: 0;
+    margin-bottom: 15px;
+    color: #2c3e50;
+}
+
+/* Single Column Form Layout */
+.form-row {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 15px;
+    gap: 8px;
+}
+
+.form-row label {
+    font-weight: 600;
+    color: #2c3e50;
+    font-size: 14px;
+}
+
+.form-row input[type="text"],
+.form-row select {
+    width: 100%;
+    padding: 12px 15px;
+    border: 2px solid #e1e8ed;
+    border-radius: 8px;
+    font-size: 14px;
+    transition: border-color 0.3s;
+    box-sizing: border-box;
+}
+
+.form-row input[type="text"]:focus,
+.form-row select:focus {
+    outline: none;
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+.form-row button {
+    width: 100%;
+    padding: 12px 20px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 14px;
+    transition: all 0.3s;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.btn-primary {
+    background: #28a745;
+    color: white;
+}
+
+.btn-primary:hover {
+    background: #218838;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(40, 167, 69, 0.3);
+}
+
+.btn-secondary {
+    background: #007bff;
+    color: white;
+}
+
+.btn-secondary:hover {
+    background: #0056b3;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(0, 123, 255, 0.3);
+}
+
+.btn-test {
+    background: #17a2b8;
+    color: white;
+}
+
+.btn-test:hover {
+    background: #138496;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(23, 162, 184, 0.3);
+}
+
+/* Legacy form-group support for other sections */
+.form-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 15px;
+    flex-wrap: wrap;
+}
+
+.form-group label {
+    font-weight: 600;
+    color: #2c3e50;
+    min-width: 120px;
+}
+
+.form-group input[type="text"]:not(.form-row input),
+.form-group select:not(.form-row select) {
+    flex: 1;
+    min-width: 200px;
+    padding: 8px 12px;
+    border: 2px solid #e1e8ed;
+    border-radius: 6px;
+    font-size: 14px;
+    transition: border-color 0.3s;
+}
+
+.form-group input[type="text"]:focus:not(.form-row input),
+.form-group select:focus:not(.form-row select) {
+    outline: none;
+    border-color: #667eea;
+}
+
+.form-group button:not(.form-row button) {
+    background: #28a745;
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: background-color 0.3s;
+    white-space: nowrap;
+}
+
+.form-group button:hover:not(.form-row button) {
+    background: #218838;
+}
+
+/* Sub-Account Table */
+.subaccount-list h3 {
+    margin-bottom: 15px;
+    color: #2c3e50;
+}
+
+.subaccount-table-container {
+    overflow-x: auto;
+    border-radius: 8px;
+    border: 1px solid #dee2e6;
+    margin-bottom: 15px;
+}
+
+.subaccount-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+}
+
+.subaccount-table th,
+.subaccount-table td {
+    padding: 12px 15px;
+    text-align: left;
+    border-bottom: 1px solid #eee;
+}
+
+.subaccount-table th {
+    background: #f8f9fa;
+    font-weight: 600;
+    color: #2c3e50;
+    border-bottom: 2px solid #dee2e6;
+}
+
+.subaccount-table tr:hover {
+    background: #f8f9fa;
+}
+
+.subaccount-table code {
+    background: #e9ecef;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+}
+
+.subaccount-table .actions {
+    white-space: nowrap;
+}
+
+.subaccount-table .actions button {
+    margin-right: 5px;
+    padding: 4px 8px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    transition: background-color 0.3s;
+}
+
+.btn-token {
+    background: #17a2b8;
+    color: white;
+}
+
+.btn-token:hover {
+    background: #138496;
+}
+
+.btn-permissions {
+    background: #ffc107;
+    color: #212529;
+}
+
+.btn-permissions:hover {
+    background: #e0a800;
+}
+
+.btn-delete {
+    background: #dc3545;
+    color: white;
+}
+
+.btn-delete:hover {
+    background: #c82333;
+}
+
+.no-data {
+    text-align: center;
+    color: #6c757d;
+    font-style: italic;
+    padding: 40px 20px;
+}
+
+/* Pagination */
+.pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 15px;
+    margin-top: 20px;
+}
+
+.pagination button {
+    background: #007bff;
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: background-color 0.3s;
+}
+
+.pagination button:hover:not(:disabled) {
+    background: #0056b3;
+}
+
+.pagination button:disabled {
+    background: #6c757d;
+    cursor: not-allowed;
+}
+
+#page-info {
+    font-weight: 600;
+    color: #2c3e50;
+}
+
+/* Permission Type Styling */
+#permission-type {
+    background: white;
+    border: 2px solid #e1e8ed;
+}
+
+#permission-type option {
+    padding: 5px;
+}
+
+/* Enhanced Create Sub-Account Section */
+.create-subaccount {
+    max-width: 500px;
+    margin: 0 auto;
+}
+
+.create-subaccount h3 {
+    text-align: center;
+    margin-bottom: 25px;
+    color: #2c3e50;
+    font-size: 1.3em;
+}
+
+/* Responsive Design for Sub-Accounts */
+@media (max-width: 768px) {
+    .create-subaccount {
+        max-width: 100%;
+    }
+    
+    .subaccount-table-container {
+        font-size: 14px;
+        overflow-x: auto;
+    }
+    
+    .subaccount-table th,
+    .subaccount-table td {
+        padding: 8px 6px;
+        font-size: 12px;
+    }
+    
+    .subaccount-table .actions {
+        white-space: normal;
+    }
+    
+    .subaccount-table .actions button {
+        display: block;
+        width: 100%;
+        margin-bottom: 3px;
+        margin-right: 0;
+        padding: 6px 8px;
+        font-size: 11px;
+    }
+    
+    .pagination {
+        flex-direction: column;
+        gap: 10px;
+    }
+    
+    .pagination button {
+        width: 100%;
+        max-width: 200px;
+        margin: 0 auto;
+    }
+}
+
+@media (max-width: 480px) {
+    .subaccount-table th:nth-child(2),
+    .subaccount-table td:nth-child(2) {
+        display: none; /* Hide OpenID column on very small screens */
+    }
+    
+    .form-row input[type="text"],
+    .form-row select,
+    .form-row button {
+        font-size: 16px; /* Prevent zoom on iOS */
+    }
+}
+
+/* Success/Error Notifications for Sub-Accounts */
+.notification {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    padding: 15px 20px;
+    border-radius: 8px;
+    color: white;
+    font-weight: 500;
+    z-index: 1000;
+    max-width: 400px;
+    word-wrap: break-word;
+    animation: slideIn 0.3s ease-out;
+}
+
+.notification.success {
+    background: #28a745;
+}
+
+.notification.error {
+    background: #dc3545;
+}
+
+.notification.info {
+    background: #17a2b8;
+}
+
+@keyframes slideIn {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+/* Sub-Account Section Header */
+.subaccount-section h2 {
+    color: #2c3e50;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.subaccount-section h2::before {
+    content: '👥';
+    font-size: 1.2em;
+}
+
+/* Enhanced Form Styling */
+.create-subaccount {
+    position: relative;
+    overflow: hidden;
+}
+
+.create-subaccount::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #667eea, #764ba2);
+}
+
+/* Table Row Animation */
+.subaccount-table tr {
+    transition: all 0.3s ease;
+}
+
+.subaccount-table tr:hover {
+    transform: translateX(2px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }

@@ -137,6 +137,69 @@
                 </div>
             </section>
 
+            <!-- Sub-Account Management -->
+            <section class="subaccount-section">
+                <h2>👥 Sub-Account Management</h2>
+                <div class="subaccount-controls">
+                    <div class="create-subaccount">
+                        <h3>Create Sub-Account</h3>
+                        
+                        <div class="form-row">
+                            <label for="subaccount-email">Email/Mobile:</label>
+                            <input type="text" id="subaccount-email" placeholder="user@example.com or +1234567890">
+                        </div>
+                        
+                        <div class="form-row">
+                            <button id="create-subaccount" class="btn-primary">Create Sub-Account</button>
+                        </div>
+                        
+                        <div class="form-row">
+                            <label for="permission-type">Permission Type:</label>
+                            <select id="permission-type">
+                                <option value="live-only">Live View Only</option>
+                                <option value="ptz-control">Live + PTZ Control</option>
+                                <option value="playback-only">Playback Only</option>
+                                <option value="full-control">Full Control</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-row">
+                            <button id="create-with-device-access" class="btn-secondary">Create with Device Access</button>
+                        </div>
+                        
+                        <div class="form-row">
+                            <button id="test-connection" class="btn-test">Test Connection</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="subaccount-list">
+                    <h3>Existing Sub-Accounts</h3>
+                    <div class="subaccount-table-container">
+                        <table class="subaccount-table">
+                            <thead>
+                                <tr>
+                                    <th>Account</th>
+                                    <th>OpenID</th>
+                                    <th>Created</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="subaccount-table-body">
+                                <tr>
+                                    <td colspan="4" class="no-data">No sub-accounts found</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="pagination">
+                        <button id="prev-page" disabled>Previous</button>
+                        <span id="page-info">Page 1 of 1</span>
+                        <button id="next-page" disabled>Next</button>
+                    </div>
+                </div>
+            </section>
+
             <!-- Playback Section -->
             <section class="playback-section">
                 <h2>📹 Video Playback</h2>

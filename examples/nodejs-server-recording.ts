@@ -358,6 +358,242 @@ app.get('/api/devices/:deviceId/channels/:channelId/recordings/list', async (req
   }
 });
 
+// === SUB-ACCOUNT MANAGEMENT ENDPOINTS ===
+
+// Create sub-account
+app.post('/api/sub-accounts', async (req, res) => {
+  try {
+    const { account } = req.body;
+    
+    if (!account) {
+      return res.status(400).json({
+        success: false,
+        error: 'Account (mobile/email) is required'
+      });
+    }
+
+    const result = await imouClient.subAccountManager.createSubAccount({ account });
+    
+    res.json({
+      success: true,
+      openid: result.openid
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// List sub-accounts
+app.get('/api/sub-accounts', async (req, res) => {
+  try {
+    const { pageNo, pageSize } = req.query;
+    
+    const result = await imouClient.subAccountManager.listSubAccounts({
+      pageNo: pageNo ? parseInt(pageNo as string) : 1,
+      pageSize: pageSize ? parseInt(pageSize as string) : 10
+    });
+    
+    res.json({
+      success: true,
+      ...result
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// Delete sub-account
+app.delete('/api/sub-accounts/:openid', async (req, res) => {
+  try {
+    const { openid } = req.params;
+    
+    await imouClient.subAccountManager.deleteSubAccount({ openid });
+    
+    res.json({
+      success: true,
+      message: 'Sub-account deleted successfully'
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// Get sub-account token
+app.post('/api/sub-accounts/:openid/token', async (req, res) => {
+  try {
+    const { openid } = req.params;
+    
+    const result = await imouClient.subAccountManager.getSubAccountToken({ openid });
+    
+    res.json({
+      success: true,
+      accessToken: result.accessToken,
+      expireTime: result.expireTime
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// Get openId by account
+app.get('/api/sub-accounts/by-account/:account', async (req, res) => {
+  try {
+    const { account } = req.params;
+    
+    const result = await imouClient.subAccountManager.getOpenIdByAccount({ account });
+    
+    res.json({
+      success: true,
+      openid: result.openid
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// Add permissions to sub-account
+app.post('/api/sub-accounts/:openid/permissions', async (req, res) => {
+  try {
+    const { openid } = req.params;
+    const { policy } = req.body;
+    
+    if (!policy) {
+      return res.status(400).json({
+        success: false,
+        error: 'Policy is required'
+      });
+    }
+
+    await imouClient.subAccountManager.addPolicy({ openid, policy });
+    
+    res.json({
+      success: true,
+      message: 'Permissions added successfully'
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// Clear all permissions from sub-account
+app.delete('/api/sub-accounts/:openid/permissions', async (req, res) => {
+  try {
+    const { openid } = req.params;
+    
+    await imouClient.subAccountManager.clearPolicy({ openid });
+    
+    res.json({
+      success: true,
+      message: 'All permissions cleared successfully'
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// Query device permissions for sub-account
+app.get('/api/sub-accounts/:openid/devices/:deviceId/permissions', async (req, res) => {
+  try {
+    const { openid, deviceId } = req.params;
+    const { channelId } = req.query;
+    
+    const result = await imouClient.subAccountManager.queryDevicePermission({
+      openid,
+      deviceId,
+      ...(channelId && { channelId: channelId as string })
+    });
+    
+    res.json({
+      success: true,
+      permissions: result.permissions
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// Delete device permission from sub-account
+app.delete('/api/sub-accounts/:openid/devices/:deviceId/permissions', async (req, res) => {
+  try {
+    const { openid, deviceId } = req.params;
+    const { channelId } = req.query;
+    
+    await imouClient.subAccountManager.deleteDevicePermission({
+      openid,
+      deviceId,
+      ...(channelId && { channelId: channelId as string })
+    });
+    
+    res.json({
+      success: true,
+      message: 'Device permission deleted successfully'
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// List devices accessible by sub-account
+app.get('/api/sub-accounts/:openid/devices', async (req, res) => {
+  try {
+    const { openid } = req.params;
+    const { pageNo, pageSize } = req.query;
+    
+    const result = await imouClient.subAccountManager.listSubAccountDevices({
+      openid,
+      pageNo: pageNo ? parseInt(pageNo as string) : 1,
+      pageSize: pageSize ? parseInt(pageSize as string) : 10
+    });
+    
+    res.json({
+      success: true,
+      ...result
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// Convenience endpoint: Create sub-account with device access
+app.post('/api/sub-accounts/with-device-access', async (req, res) => {
+  try {
+    const { account, deviceId, permissions = ['Real'], channelId } = req.body;
+    
+    if (!account || !deviceId) {
+      return res.status(400).json({
+        success: false,
+        error: 'Account and deviceId are required'
+      });
+    }
+
+    const result = await imouClient.subAccountManager.createSubAccountWithDeviceAccess(
+      account,
+      deviceId,
+      permissions,
+      channelId
+    );
+    
+    res.json({
+      success: true,
+      openid: result.openid,
+      accessToken: result.accessToken
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
 // === MESSAGE CALLBACK ENDPOINTS ===
 
 // Set message callback configuration
@@ -1320,6 +1556,19 @@ app.listen(PORT, () => {
   console.log('  GET  /api/devices/:deviceId/channels/:channelId/recordings/bitmap - Get recording bitmap');
   console.log('  GET  /api/devices/:deviceId/channels/:channelId/recordings/count - Get recording count');
   console.log('  GET  /api/devices/:deviceId/channels/:channelId/recordings/list - Get recordings list');
+  console.log('');
+  console.log('📋 Sub-Account Management:');
+  console.log('  POST /api/sub-accounts - Create sub-account');
+  console.log('  GET  /api/sub-accounts - List sub-accounts');
+  console.log('  DELETE /api/sub-accounts/:openid - Delete sub-account');
+  console.log('  POST /api/sub-accounts/:openid/token - Get sub-account token');
+  console.log('  GET  /api/sub-accounts/by-account/:account - Get openId by account');
+  console.log('  POST /api/sub-accounts/:openid/permissions - Add permissions');
+  console.log('  DELETE /api/sub-accounts/:openid/permissions - Clear permissions');
+  console.log('  GET  /api/sub-accounts/:openid/devices/:deviceId/permissions - Query device permissions');
+  console.log('  DELETE /api/sub-accounts/:openid/devices/:deviceId/permissions - Delete device permission');
+  console.log('  GET  /api/sub-accounts/:openid/devices - List accessible devices');
+  console.log('  POST /api/sub-accounts/with-device-access - Create sub-account with device access');
   console.log('  POST /api/devices/:deviceId/channels/:channelId/recordings/:recordId/download - Download recording');
   console.log('  POST /api/devices/:deviceId/channels/:channelId/recordings/batch-download - Batch download');
   console.log('  POST /api/devices/:deviceId/channels/:channelId/snapshot - Take snapshot');

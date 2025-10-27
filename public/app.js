@@ -17,6 +17,9 @@ class ImouControlPanel {
         this.bindEvents();
         await this.checkConnection();
         await this.loadDevices();
+        
+        // Initialize sub-account management (independent of device selection)
+        this.initializeSubAccountManagement();
     }
 
     bindEvents() {
@@ -48,6 +51,23 @@ class ImouControlPanel {
         document.getElementById('start-recording').addEventListener('click', () => this.startRecording());
         document.getElementById('stop-recording').addEventListener('click', () => this.stopRecording());
         document.getElementById('refresh-recordings').addEventListener('click', () => this.loadRecordings());
+        document.getElementById('load-recordings').addEventListener('click', () => this.loadRecordings());
+        
+        // Sub-account controls
+        document.getElementById('create-subaccount').addEventListener('click', () => {
+            console.log('Create sub-account button clicked');
+            this.createSubAccount();
+        });
+        document.getElementById('create-with-device-access').addEventListener('click', () => {
+            console.log('Create with device access button clicked');
+            this.createSubAccountWithDeviceAccess();
+        });
+        document.getElementById('test-connection').addEventListener('click', () => {
+            console.log('Test connection button clicked');
+            this.testSubAccountConnection();
+        });
+        document.getElementById('prev-page').addEventListener('click', () => this.previousPage());
+        document.getElementById('next-page').addEventListener('click', () => this.nextPage());
 
         // Playback controls
         document.getElementById('start-playback').addEventListener('click', () => this.startPlayback());
@@ -231,6 +251,8 @@ class ImouControlPanel {
         document.getElementById('new-collection-name').disabled = false;
         document.getElementById('add-collection').disabled = false;
         document.getElementById('scan-wifi').disabled = false;
+        
+        // Sub-account management doesn't require device selection
     }
 
     disableControls() {
@@ -1410,6 +1432,305 @@ class ImouControlPanel {
             console.error('Error removing device:', error);
             this.showError('Error removing device');
         }
+    }
+
+    // === SUB-ACCOUNT MANAGEMENT METHODS ===
+
+    async testSubAccountConnection() {
+        console.log('Testing sub-account connection...');
+        this.showInfo('Testing connection to sub-account API...');
+        
+        try {
+            const response = await fetch(`${this.apiBase}/sub-accounts?pageNo=1&pageSize=1`);
+            console.log('Test response status:', response.status);
+            
+            if (response.ok) {
+                const data = await response.json();
+                console.log('Test response data:', data);
+                this.showSuccess('Connection to sub-account API successful!');
+            } else {
+                this.showError(`Connection failed with status: ${response.status}`);
+            }
+        } catch (error) {
+            console.error('Connection test failed:', error);
+            this.showError('Connection test failed: ' + error.message);
+        }
+    }
+
+    async createSubAccount() {
+        const account = document.getElementById('subaccount-email').value.trim();
+        
+        if (!account) {
+            this.showError('Please enter an email or mobile number');
+            return;
+        }
+
+        console.log('Creating sub-account for:', account);
+
+        try {
+            const response = await fetch(`${this.apiBase}/sub-accounts`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ account })
+            });
+
+            console.log('Response status:', response.status);
+            const data = await response.json();
+            console.log('Response data:', data);
+            
+            if (data.success) {
+                this.showSuccess(`Sub-account created successfully. OpenID: ${data.openid}`);
+                document.getElementById('subaccount-email').value = '';
+                this.loadSubAccounts();
+            } else {
+                this.showError(`Failed to create sub-account: ${data.error}`);
+            }
+        } catch (error) {
+            console.error('Error creating sub-account:', error);
+            this.showError('Error creating sub-account: ' + error.message);
+        }
+    }
+
+    async createSubAccountWithDeviceAccess() {
+        const account = document.getElementById('subaccount-email').value.trim();
+        const permissionType = document.getElementById('permission-type').value;
+        
+        if (!account) {
+            this.showError('Please enter an email or mobile number');
+            return;
+        }
+
+        if (!this.selectedDevice) {
+            this.showError('Please select a device first');
+            return;
+        }
+
+        const permissionMap = {
+            'live-only': ['Real'],
+            'ptz-control': ['Real', 'Ptz'],
+            'playback-only': ['RecordReplay'],
+            'full-control': ['Real', 'Ptz', 'Talk', 'Config', 'RecordReplay']
+        };
+
+        try {
+            const response = await fetch(`${this.apiBase}/sub-accounts/with-device-access`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    account,
+                    deviceId: this.selectedDevice.deviceId,
+                    permissions: permissionMap[permissionType],
+                    channelId: this.selectedChannel?.channelId
+                })
+            });
+
+            const data = await response.json();
+            
+            if (data.success) {
+                this.showSuccess(`Sub-account created with device access! OpenID: ${data.openid}`);
+                document.getElementById('subaccount-email').value = '';
+                this.loadSubAccounts();
+            } else {
+                this.showError(`Failed to create sub-account: ${data.error}`);
+            }
+        } catch (error) {
+            console.error('Error creating sub-account with device access:', error);
+            this.showError('Error creating sub-account with device access');
+        }
+    }
+
+    async loadSubAccounts(page = 1) {
+        this.currentPage = page;
+        
+        console.log('Loading sub-accounts, page:', page);
+        
+        try {
+            const url = `${this.apiBase}/sub-accounts?pageNo=${page}&pageSize=10`;
+            console.log('Fetching:', url);
+            
+            const response = await fetch(url);
+            console.log('Response status:', response.status);
+            
+            const data = await response.json();
+            console.log('Response data:', data);
+            
+            if (data.success) {
+                this.displaySubAccounts(data.accounts);
+                this.updatePagination(data.pageNo, data.pageSize, data.total);
+            } else {
+                console.error('API error:', data.error);
+                this.showError(`Failed to load sub-accounts: ${data.error}`);
+            }
+        } catch (error) {
+            console.error('Error loading sub-accounts:', error);
+            this.showError('Error loading sub-accounts: ' + error.message);
+        }
+    }
+
+    displaySubAccounts(accounts) {
+        console.log('Displaying sub-accounts:', accounts);
+        const tbody = document.getElementById('subaccount-table-body');
+        
+        if (!tbody) {
+            console.error('Sub-account table body not found');
+            return;
+        }
+        
+        tbody.innerHTML = '';
+
+        if (!accounts || accounts.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" class="no-data">No sub-accounts found</td></tr>';
+            return;
+        }
+
+        accounts.forEach(account => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${account.account || 'N/A'}</td>
+                <td><code>${account.openId || account.openid || 'N/A'}</code></td>
+                <td>${account.createTime || account.create_time || 'N/A'}</td>
+                <td class="actions">
+                    <button onclick="controlPanel.getSubAccountToken('${account.openId || account.openid}')" class="btn-token">Get Token</button>
+                    <button onclick="controlPanel.managePermissions('${account.openId || account.openid}')" class="btn-permissions">Permissions</button>
+                    <button onclick="controlPanel.deleteSubAccount('${account.openId || account.openid}')" class="btn-delete">Delete</button>
+                </td>
+            `;
+            tbody.appendChild(row);
+        });
+    }
+
+    updatePagination(pageNo, pageSize, total) {
+        const totalPages = Math.ceil(total / pageSize);
+        
+        document.getElementById('page-info').textContent = `Page ${pageNo} of ${totalPages}`;
+        document.getElementById('prev-page').disabled = pageNo <= 1;
+        document.getElementById('next-page').disabled = pageNo >= totalPages;
+        
+        this.totalPages = totalPages;
+    }
+
+    async previousPage() {
+        if (this.currentPage > 1) {
+            await this.loadSubAccounts(this.currentPage - 1);
+        }
+    }
+
+    async nextPage() {
+        if (this.currentPage < this.totalPages) {
+            await this.loadSubAccounts(this.currentPage + 1);
+        }
+    }
+
+    async getSubAccountToken(openid) {
+        try {
+            const response = await fetch(`${this.apiBase}/sub-accounts/${openid}/token`, {
+                method: 'POST'
+            });
+
+            const data = await response.json();
+            
+            if (data.success) {
+                const expiryHours = Math.floor(data.expireTime / 3600);
+                this.showSuccess(`Token: ${data.accessToken} (Expires in ${expiryHours} hours)`);
+                
+                // Copy to clipboard
+                navigator.clipboard.writeText(data.accessToken).then(() => {
+                    this.showInfo('Token copied to clipboard');
+                });
+            } else {
+                this.showError(`Failed to get token: ${data.error}`);
+            }
+        } catch (error) {
+            console.error('Error getting sub-account token:', error);
+            this.showError('Error getting sub-account token');
+        }
+    }
+
+    async deleteSubAccount(openid) {
+        if (!confirm('Are you sure you want to delete this sub-account? This action cannot be undone.')) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`${this.apiBase}/sub-accounts/${openid}`, {
+                method: 'DELETE'
+            });
+
+            const data = await response.json();
+            
+            if (data.success) {
+                this.showSuccess('Sub-account deleted successfully');
+                this.loadSubAccounts(this.currentPage);
+            } else {
+                this.showError(`Failed to delete sub-account: ${data.error}`);
+            }
+        } catch (error) {
+            console.error('Error deleting sub-account:', error);
+            this.showError('Error deleting sub-account');
+        }
+    }
+
+    async managePermissions(openid) {
+        if (!this.selectedDevice) {
+            this.showError('Please select a device first to manage permissions');
+            return;
+        }
+
+        try {
+            // Query current permissions
+            const response = await fetch(`${this.apiBase}/sub-accounts/${openid}/devices/${this.selectedDevice.deviceId}/permissions`);
+            const data = await response.json();
+            
+            if (data.success) {
+                const permissions = data.permissions.join(', ') || 'No permissions';
+                const action = confirm(`Current permissions: ${permissions}\n\nClick OK to clear all permissions, or Cancel to keep them.`);
+                
+                if (action) {
+                    await this.clearSubAccountPermissions(openid);
+                }
+            } else {
+                this.showError(`Failed to query permissions: ${data.error}`);
+            }
+        } catch (error) {
+            console.error('Error managing permissions:', error);
+            this.showError('Error managing permissions');
+        }
+    }
+
+    async clearSubAccountPermissions(openid) {
+        try {
+            const response = await fetch(`${this.apiBase}/sub-accounts/${openid}/permissions`, {
+                method: 'DELETE'
+            });
+
+            const data = await response.json();
+            
+            if (data.success) {
+                this.showSuccess('All permissions cleared successfully');
+            } else {
+                this.showError(`Failed to clear permissions: ${data.error}`);
+            }
+        } catch (error) {
+            console.error('Error clearing permissions:', error);
+            this.showError('Error clearing permissions');
+        }
+    }
+
+    // Initialize sub-account management
+    initializeSubAccountManagement() {
+        console.log('Initializing sub-account management');
+        this.currentPage = 1;
+        this.totalPages = 1;
+        
+        // Load sub-accounts but don't fail if it doesn't work
+        this.loadSubAccounts().catch(error => {
+            console.warn('Failed to load sub-accounts on init:', error);
+            // Don't show error to user on init, just log it
+        });
     }
 }
 

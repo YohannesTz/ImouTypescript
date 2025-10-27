@@ -193,6 +193,95 @@ export interface SubAccountPermission {
   resource: string;
 }
 
+// Sub-account management types
+export interface CreateSubAccountParams {
+  account: string; // Mobile phone number or email
+}
+
+export interface CreateSubAccountResponse {
+  openid: string;
+}
+
+export interface DeleteSubAccountParams {
+  openid: string;
+}
+
+export interface ListSubAccountParams {
+  pageNo?: number;
+  pageSize?: number;
+}
+
+export interface ListSubAccountResponse {
+  accounts: SubAccount[];
+  pageNo: number;
+  pageSize: number;
+  total: number;
+}
+
+export interface SubAccountTokenParams {
+  openid: string;
+}
+
+export interface SubAccountTokenResponse {
+  accessToken: string;
+  expireTime: number;
+}
+
+export interface GetOpenIdByAccountParams {
+  account: string;
+}
+
+export interface GetOpenIdByAccountResponse {
+  openid: string;
+}
+
+export interface PolicyStatement {
+  permission: string; // e.g., "Ptz,Talk,Config" or "Real"
+  resource: string[]; // e.g., ["dev:469631729", "cam:544229080:1"]
+}
+
+export interface SubAccountPolicy {
+  statement: PolicyStatement[];
+}
+
+export interface AddPolicyParams {
+  openid: string;
+  policy: SubAccountPolicy;
+}
+
+export interface ClearPolicyParams {
+  openid: string;
+}
+
+export interface QueryDevicePermissionParams {
+  openid: string;
+  deviceId: string;
+  channelId?: string;
+}
+
+export interface QueryDevicePermissionResponse {
+  permissions: string[];
+}
+
+export interface DeleteDevicePermissionParams {
+  openid: string;
+  deviceId: string;
+  channelId?: string;
+}
+
+export interface ListSubAccountDeviceParams {
+  openid: string;
+  pageNo?: number;
+  pageSize?: number;
+}
+
+export interface ListSubAccountDeviceResponse {
+  devices: ImouDevice[];
+  pageNo: number;
+  pageSize: number;
+  total: number;
+}
+
 // Device binding types
 export interface DeviceBindParams {
   deviceId: string;
