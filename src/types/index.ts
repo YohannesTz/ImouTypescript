@@ -265,10 +265,46 @@ export interface MessageCallbackResponse {
 export interface LocalRecord {
   recordId: string;
   fileLength: number;
-  channelId: string;
+  channelID: string; // Note: API uses channelID not channelId
   beginTime: string;
   endTime: string;
   type: string;
+}
+
+export interface LocalRecordBitmapParams {
+  deviceId: string;
+  channelId: string;
+  year: number;
+  month: number;
+}
+
+export interface LocalRecordBitmapResponse {
+  bitmap: string;
+}
+
+export interface LocalRecordNumParams {
+  deviceId: string;
+  channelId: string;
+  beginTime: string;
+  endTime: string;
+  type?: string;
+}
+
+export interface LocalRecordNumResponse {
+  recordNum: number;
+}
+
+export interface LocalRecordsParams {
+  deviceId: string;
+  channelId: string;
+  beginTime: string;
+  endTime: string;
+  type?: string;
+  queryRange: string; // Format: "1-30"
+}
+
+export interface LocalRecordsResponse {
+  records: LocalRecord[];
 }
 
 export interface CloudRecord {

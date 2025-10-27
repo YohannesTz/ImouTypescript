@@ -495,15 +495,41 @@ class ImouControlPanel {
     async loadRecordings() {
         if (!this.selectedDevice || !this.selectedChannel) return;
 
-        try {
-            const response = await fetch(`${this.apiBase}/storage/local`);
-            const data = await response.json();
+        const startDate = document.getElementById('start-date').value;
+        const endDate = document.getElementById('end-date').value;
+        
+        if (!startDate || !endDate) {
+            this.showError('Please select both start and end dates');
+            return;
+        }
 
-            if (data.success) {
-                this.displayRecordings(data.storage);
+        try {
+            // Convert dates to the required format (YYYY-MM-DD HH:mm:ss)
+            const beginTime = `${startDate} 00:00:00`;
+            const endTime = `${endDate} 23:59:59`;
+            
+            // First get the count
+            const countResponse = await fetch(
+                `${this.apiBase}/devices/${this.selectedDevice.deviceId}/channels/${this.selectedChannel.channelId}/recordings/count?` +
+                `beginTime=${encodeURIComponent(beginTime)}&endTime=${encodeURIComponent(endTime)}`
+            );
+            const countData = await countResponse.json();
+            
+            if (countData.success) {
+                document.getElementById('recording-count').textContent = countData.count.recordNum || 0;
+            }
+            
+            // Then get the recordings list
+            const listResponse = await fetch(
+                `${this.apiBase}/devices/${this.selectedDevice.deviceId}/channels/${this.selectedChannel.channelId}/recordings/list?` +
+                `beginTime=${encodeURIComponent(beginTime)}&endTime=${encodeURIComponent(endTime)}&queryRange=1-50`
+            );
+            const listData = await listResponse.json();
+            
+            if (listData.success) {
+                this.displayRecordings(listData.recordings.records || []);
             } else {
-                console.error('Failed to load recordings:', data.error);
-                this.showError('Failed to load recordings');
+                this.showError(`Failed to load recordings: ${listData.error}`);
             }
         } catch (error) {
             console.error('Error loading recordings:', error);
@@ -511,31 +537,65 @@ class ImouControlPanel {
         }
     }
 
-    displayRecordings(storage) {
+    displayRecordings(recordings) {
         const container = document.getElementById('recordings-list');
         container.innerHTML = '';
 
-        if (!storage.recordings || storage.recordings.length === 0) {
-            container.innerHTML = '<p class="no-recordings">No recordings available</p>';
+        if (!recordings || recordings.length === 0) {
+            container.innerHTML = '<p class="no-recordings">No recordings found for the selected date range</p>';
             return;
         }
 
-        storage.recordings.forEach(deviceRecordings => {
-            if (deviceRecordings.deviceId === this.selectedDevice.deviceId) {
-                // This is a simplified display - you'd need to get actual file list
-                const recordingItem = document.createElement('div');
-                recordingItem.className = 'recording-item';
-                recordingItem.innerHTML = `
-                    <h4>Device Recordings</h4>
-                    <p>Files: ${deviceRecordings.fileCount}</p>
-                    <p>Size: ${this.formatBytes(deviceRecordings.size)}</p>
-                    <button class="btn btn-info" onclick="window.open('/recordings/${deviceRecordings.deviceId}/', '_blank')">
-                        📁 Browse Files
-                    </button>
-                `;
-                container.appendChild(recordingItem);
-            }
+        recordings.forEach(recording => {
+            const item = document.createElement('div');
+            item.className = 'recording-item';
+            
+            const startTime = new Date(recording.beginTime).toLocaleString();
+            const endTime = new Date(recording.endTime).toLocaleString();
+            const duration = this.formatDuration(recording.fileLength);
+            const size = this.formatFileSize(recording.fileLength);
+            
+            item.innerHTML = `
+                <div class="recording-info">
+                    <div class="recording-time">
+                        <strong>${startTime}</strong> - ${endTime}
+                    </div>
+                    <div class="recording-details">
+                        <span class="duration">Duration: ${duration}</span>
+                        <span class="size">Size: ${size}</span>
+                        <span class="type">Type: ${recording.type || 'Unknown'}</span>
+                    </div>
+                </div>
+                <div class="recording-actions">
+                    <button onclick="app.downloadRecording('${recording.recordId}')" class="btn-download">Download</button>
+                </div>
+            `;
+            container.appendChild(item);
         });
+    }
+
+    async downloadRecording(recordId) {
+        if (!this.selectedDevice || !this.selectedChannel) return;
+
+        try {
+            const response = await fetch(
+                `${this.apiBase}/devices/${this.selectedDevice.deviceId}/channels/${this.selectedChannel.channelId}/recordings/${recordId}/download`,
+                { method: 'POST' }
+            );
+
+            const data = await response.json();
+            
+            if (data.success && data.downloadUrl) {
+                // Open download URL in new tab
+                window.open(data.downloadUrl, '_blank');
+                this.showSuccess('Download started');
+            } else {
+                this.showError(`Failed to start download: ${data.error}`);
+            }
+        } catch (error) {
+            console.error('Error downloading recording:', error);
+            this.showError('Error downloading recording');
+        }
     }
 
     async loadDeviceSettings() {
@@ -968,6 +1028,30 @@ class ImouControlPanel {
         const k = 1024;
         const sizes = ['Bytes', 'KB', 'MB', 'GB'];
         const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+
+    formatDuration(seconds) {
+        const hours = Math.floor(seconds / 3600);
+        const minutes = Math.floor((seconds % 3600) / 60);
+        const secs = seconds % 60;
+        
+        if (hours > 0) {
+            return `${hours}h ${minutes}m ${secs}s`;
+        } else if (minutes > 0) {
+            return `${minutes}m ${secs}s`;
+        } else {
+            return `${secs}s`;
+        }
+    }
+
+    formatFileSize(bytes) {
+        if (bytes === 0) return '0 B';
+        
+        const k = 1024;
+        const sizes = ['B', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        
         return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
     }
 

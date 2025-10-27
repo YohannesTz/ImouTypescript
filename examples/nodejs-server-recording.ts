@@ -284,6 +284,80 @@ app.post('/api/devices/:deviceId/format-sdcard', async (req, res) => {
   }
 });
 
+// === LOCAL RECORDING ENDPOINTS ===
+
+// Get local record bitmap for calendar view
+app.get('/api/devices/:deviceId/channels/:channelId/recordings/bitmap', async (req, res) => {
+  try {
+    const { deviceId, channelId } = req.params;
+    const { year, month } = req.query;
+    
+    const bitmap = await imouClient.deviceManager.queryLocalRecordBitmap({
+      deviceId,
+      channelId,
+      year: parseInt(year as string),
+      month: parseInt(month as string)
+    });
+    
+    res.json({
+      success: true,
+      bitmap
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// Get local record count
+app.get('/api/devices/:deviceId/channels/:channelId/recordings/count', async (req, res) => {
+  try {
+    const { deviceId, channelId } = req.params;
+    const { beginTime, endTime, type } = req.query;
+    
+    const count = await imouClient.deviceManager.queryLocalRecordNum({
+      deviceId,
+      channelId,
+      beginTime: beginTime as string,
+      endTime: endTime as string,
+      ...(type && { type: type as string })
+    });
+    
+    res.json({
+      success: true,
+      count
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
+// Get local records with pagination
+app.get('/api/devices/:deviceId/channels/:channelId/recordings/list', async (req, res) => {
+  try {
+    const { deviceId, channelId } = req.params;
+    const { beginTime, endTime, type, queryRange } = req.query;
+    
+    const recordings = await imouClient.deviceManager.queryLocalRecords({
+      deviceId,
+      channelId,
+      beginTime: beginTime as string,
+      endTime: endTime as string,
+      queryRange: queryRange as string || '1-30',
+      ...(type && { type: type as string })
+    });
+    
+    res.json({
+      success: true,
+      recordings
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    res.status(500).json({ success: false, error: errorMessage });
+  }
+});
+
 // === MESSAGE CALLBACK ENDPOINTS ===
 
 // Set message callback configuration
@@ -1240,7 +1314,12 @@ app.listen(PORT, () => {
   console.log('  GET  /api/devices/:deviceId/channels/:channelId/collections - Get collection points');
   console.log('  POST /api/devices/:deviceId/channels/:channelId/collections - Create collection point');
   console.log('  GET  /api/devices/:deviceId/wifi-around - Get WiFi networks');
-  console.log('  GET  /api/devices/:deviceId/channels/:channelId/recordings - Get recordings');
+  console.log('  GET  /api/devices/:deviceId/storage - Get device storage info');
+  console.log('  GET  /api/devices/:deviceId/sdcard-status - Get SD card status');
+  console.log('  POST /api/devices/:deviceId/format-sdcard - Format SD card');
+  console.log('  GET  /api/devices/:deviceId/channels/:channelId/recordings/bitmap - Get recording bitmap');
+  console.log('  GET  /api/devices/:deviceId/channels/:channelId/recordings/count - Get recording count');
+  console.log('  GET  /api/devices/:deviceId/channels/:channelId/recordings/list - Get recordings list');
   console.log('  POST /api/devices/:deviceId/channels/:channelId/recordings/:recordId/download - Download recording');
   console.log('  POST /api/devices/:deviceId/channels/:channelId/recordings/batch-download - Batch download');
   console.log('  POST /api/devices/:deviceId/channels/:channelId/snapshot - Take snapshot');

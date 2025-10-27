@@ -51,7 +51,13 @@ import {
   LocalRecordPlanResponse,
   LocalRecordPlanParams,
   LocalRecordStreamResponse,
-  LocalRecordStreamParams
+  LocalRecordStreamParams,
+  LocalRecordBitmapParams,
+  LocalRecordBitmapResponse,
+  LocalRecordNumParams,
+  LocalRecordNumResponse,
+  LocalRecordsParams,
+  LocalRecordsResponse
 } from '../types';
 import {
   API_ENDPOINTS,
@@ -1127,6 +1133,65 @@ export class ImouDeviceManager {
 
     return this.apiClient.requestApi<LocalRecordStreamResponse>(
       API_ENDPOINTS.QUERY_LOCAL_RECORD_STREAM,
+      requestParams
+    );
+  }
+
+  // === LOCAL RECORDING QUERY METHODS ===
+
+  /**
+   * Query local record bitmap for a specific month
+   */
+  async queryLocalRecordBitmap(params: LocalRecordBitmapParams): Promise<LocalRecordBitmapResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: params.channelId,
+      year: params.year,
+      month: params.month
+    };
+
+    return this.apiClient.requestApi<LocalRecordBitmapResponse>(
+      API_ENDPOINTS.QUERY_LOCAL_RECORD_BITMAP,
+      requestParams
+    );
+  }
+
+  /**
+   * Query local record count
+   */
+  async queryLocalRecordNum(params: LocalRecordNumParams): Promise<LocalRecordNumResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: params.channelId,
+      beginTime: params.beginTime,
+      endTime: params.endTime,
+      ...(params.type && { type: params.type })
+    };
+
+    return this.apiClient.requestApi<LocalRecordNumResponse>(
+      API_ENDPOINTS.QUERY_LOCAL_RECORD_NUM,
+      requestParams
+    );
+  }
+
+  /**
+   * Query local records with pagination
+   */
+  async queryLocalRecords(params: LocalRecordsParams): Promise<LocalRecordsResponse> {
+    const requestParams = {
+      [PARAM_KEYS.TOKEN]: this.apiClient.token,
+      [PARAM_KEYS.DEVICE_ID]: params.deviceId,
+      [PARAM_KEYS.CHANNEL_ID]: params.channelId,
+      beginTime: params.beginTime,
+      endTime: params.endTime,
+      queryRange: params.queryRange,
+      ...(params.type && { type: params.type })
+    };
+
+    return this.apiClient.requestApi<LocalRecordsResponse>(
+      API_ENDPOINTS.QUERY_LOCAL_RECORDS,
       requestParams
     );
   }
