@@ -1,4 +1,11 @@
-import express from 'express';
+const express = require('express');
+import { Request, Response, NextFunction } from 'express';
+const cors = require('cors');
+
+// Extend Request interface to include requestId
+interface RequestWithId extends Request {
+  requestId?: string;
+}
 import { ImouClient } from '../src';
 import * as path from 'path';
 import * as fs from 'fs';
@@ -12,7 +19,139 @@ dotenv.config();
 
 // Express server for handling Imou recording operations
 const app = express();
+app.use(cors());
 app.use(express.json());
+
+// === LOGGING MIDDLEWARE ===
+
+// Create logs directory if it doesn't exist
+const LOGS_DIR = path.join(__dirname, '../logs');
+if (!fs.existsSync(LOGS_DIR)) {
+  fs.mkdirSync(LOGS_DIR, { recursive: true });
+}
+
+// Logging utility
+class Logger {
+  private static logFile = path.join(LOGS_DIR, `server-${new Date().toISOString().split('T')[0]}.log`);
+
+  static log(level: 'INFO' | 'WARN' | 'ERROR' | 'DEBUG', message: string, data?: any) {
+    const timestamp = new Date().toISOString();
+    const logEntry = `[${timestamp}] [${level}] ${message}${data ? ' | Data: ' + JSON.stringify(data, null, 2) : ''}\n`;
+
+    // Console output with colors
+    const colors = {
+      INFO: '\x1b[36m',    // Cyan
+      WARN: '\x1b[33m',    // Yellow
+      ERROR: '\x1b[31m',   // Red
+      DEBUG: '\x1b[35m',   // Magenta
+      RESET: '\x1b[0m'
+    };
+
+    console.log(`${colors[level]}${logEntry.trim()}${colors.RESET}`);
+
+    // File output
+    fs.appendFileSync(this.logFile, logEntry);
+  }
+
+  static info(message: string, data?: any) { this.log('INFO', message, data); }
+  static warn(message: string, data?: any) { this.log('WARN', message, data); }
+  static error(message: string, data?: any) { this.log('ERROR', message, data); }
+  static debug(message: string, data?: any) { this.log('DEBUG', message, data); }
+}
+
+// Helper function for standardized error handling
+function handleEndpointError(req: RequestWithId, res: Response, error: any, context: string, additionalData?: any) {
+  const requestId = req.requestId || 'unknown';
+  const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+
+  Logger.error(`[${requestId}] ${context}`, {
+    error: errorMessage,
+    stack: error instanceof Error ? error.stack : undefined,
+    method: req.method,
+    path: req.path,
+    params: req.params,
+    query: req.query,
+    body: req.method !== 'GET' ? req.body : undefined,
+    ...additionalData
+  });
+
+  res.status(500).json({ success: false, error: errorMessage });
+}
+
+// Helper function for standardized success logging
+function logEndpointSuccess(req: RequestWithId, context: string, data?: any) {
+  const requestId = req.requestId || 'unknown';
+
+  Logger.info(`[${requestId}] ${context} - Success`, {
+    method: req.method,
+    path: req.path,
+    params: req.params,
+    query: req.query,
+    ...data
+  });
+}
+
+// Request logging middleware
+app.use((req: RequestWithId, res: Response, next: NextFunction) => {
+  const startTime = Date.now();
+  const requestId = Math.random().toString(36).substr(2, 9);
+
+  // Add request ID to request object
+  req.requestId = requestId;
+
+  Logger.info(`[${requestId}] ${req.method} ${req.path}`, {
+    method: req.method,
+    path: req.path,
+    query: req.query,
+    body: req.method !== 'GET' ? req.body : undefined,
+    userAgent: req.get('User-Agent'),
+    ip: req.ip
+  });
+
+  // Log response with performance monitoring
+  const originalSend = res.send;
+  res.send = function (body) {
+    const duration = Date.now() - startTime;
+    const responseData = {
+      statusCode: res.statusCode,
+      duration: `${duration}ms`,
+      responseSize: body ? body.length : 0,
+      path: req.path,
+      method: req.method
+    };
+
+    // Log based on response time and status
+    if (duration > 5000) {
+      Logger.warn(`[${requestId}] Slow response (${duration}ms)`, responseData);
+    } else if (res.statusCode >= 500) {
+      Logger.error(`[${requestId}] Server error ${res.statusCode} (${duration}ms)`, responseData);
+    } else if (res.statusCode >= 400) {
+      Logger.warn(`[${requestId}] Client error ${res.statusCode} (${duration}ms)`, responseData);
+    } else {
+      Logger.info(`[${requestId}] Response ${res.statusCode} (${duration}ms)`, responseData);
+    }
+
+    return originalSend.call(this, body);
+  };
+
+  next();
+});
+
+// Error handling middleware
+app.use((err: any, req: RequestWithId, res: Response, next: NextFunction) => {
+  Logger.error(`[${req.requestId}] Unhandled error`, {
+    error: err.message,
+    stack: err.stack,
+    path: req.path,
+    method: req.method
+  });
+
+  res.status(500).json({
+    success: false,
+    error: 'Internal server error',
+    requestId: req.requestId
+  });
+});
 
 // Storage configuration
 const RECORDINGS_DIR = process.env.RECORDINGS_DIR || path.join(__dirname, '../recordings');
@@ -65,6 +204,12 @@ async function initializeClient() {
       console.log('✅ Imou client initialized successfully');
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      Logger.error('Failed to initialize Imou client', {
+        error: errorMessage,
+        stack: error instanceof Error ? error.stack : undefined,
+        appId: process.env.IMOU_APP_ID ? 'configured' : 'missing',
+        appSecret: process.env.IMOU_APP_SECRET ? 'configured' : 'missing'
+      });
       console.error('❌ Failed to initialize Imou client:', errorMessage);
       throw error;
     }
@@ -72,12 +217,19 @@ async function initializeClient() {
 }
 
 // Middleware to ensure client is initialized
-app.use(async (req, res, next) => {
+app.use(async (req: RequestWithId, res: Response, next: NextFunction) => {
   try {
     await initializeClient();
     next();
   } catch (error) {
+    const requestId = req.requestId || 'unknown';
     const errorMessage = error instanceof Error ? error.message : 'Failed to initialize Imou client';
+    Logger.error(`[${requestId}] Middleware initialization failed`, {
+      error: errorMessage,
+      stack: error instanceof Error ? error.stack : undefined,
+      path: req.path,
+      method: req.method
+    });
     res.status(500).json({ error: errorMessage });
   }
 });
@@ -85,7 +237,7 @@ app.use(async (req, res, next) => {
 // === PTZ CONTROL ENDPOINTS ===
 
 // Control PTZ movement
-app.post('/api/devices/:deviceId/channels/:channelId/ptz', async (req, res) => {
+app.post('/api/devices/:deviceId/channels/:channelId/ptz', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const { direction, duration = 1000 } = req.body;
@@ -109,17 +261,17 @@ app.post('/api/devices/:deviceId/channels/:channelId/ptz', async (req, res) => {
       duration
     });
 
+    logEndpointSuccess(req, 'PTZ Control', { direction: req.body.direction, duration: req.body.duration });
     res.json({ success: true, message: `PTZ moved ${direction}` });
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    res.status(500).json({ success: false, error: errorMessage });
+    handleEndpointError(req, res, error, 'PTZ control failed', { direction: req.body.direction, duration: req.body.duration });
   }
 });
 
 // === LIVE STREAMING ENDPOINTS ===
 
 // Get KitToken for video player
-app.get('/api/devices/:deviceId/channels/:channelId/kit-token', async (req, res) => {
+app.get('/api/devices/:deviceId/channels/:channelId/kit-token', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const { type = '0' } = req.query; // 0: All permissions; 1: Live; 2: Playback; 6: PTZ
@@ -142,24 +294,24 @@ app.get('/api/devices/:deviceId/channels/:channelId/kit-token', async (req, res)
 });
 
 // Delete live stream
-app.delete('/api/live-streams/:token', async (req, res) => {
+app.delete('/api/live-streams/:token', async (req: Request, res: Response) => {
   try {
     const { token } = req.params;
 
     await imouClient.liveStreamManager.deleteLiveStream(token);
     activeLiveStreams.delete(token);
 
+    logEndpointSuccess(req, 'Live Stream Deletion', { token: req.params.token });
     res.json({ success: true, message: 'Live stream deleted' });
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    res.status(500).json({ success: false, error: errorMessage });
+    handleEndpointError(req, res, error, 'Live stream deletion failed', { token: req.params.token });
   }
 });
 
 // === RECORDING CONTROL ENDPOINTS ===
 
 // Start recording (using browser-based recording with imouPlayer)
-app.post('/api/devices/:deviceId/channels/:channelId/recording/start', async (req, res) => {
+app.post('/api/devices/:deviceId/channels/:channelId/recording/start', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const recordingKey = `${deviceId}_${channelId}`;
@@ -200,7 +352,7 @@ app.post('/api/devices/:deviceId/channels/:channelId/recording/start', async (re
 });
 
 // Stop recording
-app.post('/api/devices/:deviceId/channels/:channelId/recording/stop', async (req, res) => {
+app.post('/api/devices/:deviceId/channels/:channelId/recording/stop', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const recordingKey = `${deviceId}_${channelId}`;
@@ -228,12 +380,12 @@ app.post('/api/devices/:deviceId/channels/:channelId/recording/stop', async (req
 // === DEVICE STORAGE ENDPOINTS ===
 
 // Get device storage information
-app.get('/api/devices/:deviceId/storage', async (req, res) => {
+app.get('/api/devices/:deviceId/storage', async (req: Request, res: Response) => {
   try {
     const { deviceId } = req.params;
-    
+
     const storage = await imouClient.deviceManager.getDeviceStorage(deviceId);
-    
+
     res.json({
       success: true,
       storage: {
@@ -250,12 +402,12 @@ app.get('/api/devices/:deviceId/storage', async (req, res) => {
 });
 
 // Get device SD card status
-app.get('/api/devices/:deviceId/sdcard-status', async (req, res) => {
+app.get('/api/devices/:deviceId/sdcard-status', async (req: Request, res: Response) => {
   try {
     const { deviceId } = req.params;
-    
+
     const sdStatus = await imouClient.deviceManager.getDeviceSDCardStatus(deviceId);
-    
+
     res.json({
       success: true,
       status: sdStatus.status
@@ -267,12 +419,12 @@ app.get('/api/devices/:deviceId/sdcard-status', async (req, res) => {
 });
 
 // Format device SD card
-app.post('/api/devices/:deviceId/format-sdcard', async (req, res) => {
+app.post('/api/devices/:deviceId/format-sdcard', async (req: Request, res: Response) => {
   try {
     const { deviceId } = req.params;
-    
+
     const result = await imouClient.deviceManager.formatDeviceSDCard(deviceId);
-    
+
     res.json({
       success: true,
       result: result.result,
@@ -287,34 +439,41 @@ app.post('/api/devices/:deviceId/format-sdcard', async (req, res) => {
 // === LOCAL RECORDING ENDPOINTS ===
 
 // Get local record bitmap for calendar view
-app.get('/api/devices/:deviceId/channels/:channelId/recordings/bitmap', async (req, res) => {
+app.get('/api/devices/:deviceId/channels/:channelId/recordings/bitmap', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const { year, month } = req.query;
-    
+
     const bitmap = await imouClient.deviceManager.queryLocalRecordBitmap({
       deviceId,
       channelId,
       year: parseInt(year as string),
       month: parseInt(month as string)
     });
-    
+
+    logEndpointSuccess(req, 'Recording Bitmap Query', {
+      year: req.query.year,
+      month: req.query.month,
+      bitmapData: bitmap ? 'received' : 'empty'
+    });
     res.json({
       success: true,
       bitmap
     });
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    res.status(500).json({ success: false, error: errorMessage });
+    handleEndpointError(req, res, error, 'Recording bitmap query failed', {
+      year: req.query.year,
+      month: req.query.month
+    });
   }
 });
 
 // Get local record count
-app.get('/api/devices/:deviceId/channels/:channelId/recordings/count', async (req, res) => {
+app.get('/api/devices/:deviceId/channels/:channelId/recordings/count', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const { beginTime, endTime, type } = req.query;
-    
+
     const count = await imouClient.deviceManager.queryLocalRecordNum({
       deviceId,
       channelId,
@@ -322,7 +481,7 @@ app.get('/api/devices/:deviceId/channels/:channelId/recordings/count', async (re
       endTime: endTime as string,
       ...(type && { type: type as string })
     });
-    
+
     res.json({
       success: true,
       count
@@ -334,11 +493,11 @@ app.get('/api/devices/:deviceId/channels/:channelId/recordings/count', async (re
 });
 
 // Get local records with pagination
-app.get('/api/devices/:deviceId/channels/:channelId/recordings/list', async (req, res) => {
+app.get('/api/devices/:deviceId/channels/:channelId/recordings/list', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const { beginTime, endTime, type, queryRange } = req.query;
-    
+
     const recordings = await imouClient.deviceManager.queryLocalRecords({
       deviceId,
       channelId,
@@ -347,7 +506,7 @@ app.get('/api/devices/:deviceId/channels/:channelId/recordings/list', async (req
       queryRange: queryRange as string || '1-30',
       ...(type && { type: type as string })
     });
-    
+
     res.json({
       success: true,
       recordings
@@ -361,11 +520,16 @@ app.get('/api/devices/:deviceId/channels/:channelId/recordings/list', async (req
 // === SUB-ACCOUNT MANAGEMENT ENDPOINTS ===
 
 // Create sub-account
-app.post('/api/sub-accounts', async (req, res) => {
+app.post('/api/sub-accounts', async (req: RequestWithId, res: Response) => {
+  const requestId = req.requestId;
+
   try {
     const { account } = req.body;
-    
+
+    Logger.info(`[${requestId}] Creating sub-account`, { account });
+
     if (!account) {
+      Logger.warn(`[${requestId}] Missing account parameter`);
       return res.status(400).json({
         success: false,
         error: 'Account (mobile/email) is required'
@@ -373,44 +537,71 @@ app.post('/api/sub-accounts', async (req, res) => {
     }
 
     const result = await imouClient.subAccountManager.createSubAccount({ account });
-    
+
+    Logger.info(`[${requestId}] Sub-account created successfully`, {
+      account,
+      openid: result.openid
+    });
+
     res.json({
       success: true,
       openid: result.openid
     });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    Logger.error(`[${requestId}] Failed to create sub-account`, {
+      account: req.body.account,
+      error: errorMessage,
+      stack: error instanceof Error ? error.stack : undefined
+    });
     res.status(500).json({ success: false, error: errorMessage });
   }
 });
 
 // List sub-accounts
-app.get('/api/sub-accounts', async (req, res) => {
+app.get('/api/sub-accounts', async (req: RequestWithId, res: Response) => {
+  const requestId = req.requestId;
+
   try {
     const { pageNo, pageSize } = req.query;
-    
+    const page = pageNo ? parseInt(pageNo as string) : 1;
+    const size = pageSize ? parseInt(pageSize as string) : 10;
+
+    Logger.info(`[${requestId}] Listing sub-accounts`, { page, size });
+
     const result = await imouClient.subAccountManager.listSubAccounts({
-      pageNo: pageNo ? parseInt(pageNo as string) : 1,
-      pageSize: pageSize ? parseInt(pageSize as string) : 10
+      pageNo: page,
+      pageSize: size
     });
-    
+
+    Logger.info(`[${requestId}] Retrieved ${result.accounts.length} sub-accounts`, {
+      total: result.total,
+      page: result.pageNo,
+      pageSize: result.pageSize,
+      accountCount: result.accounts.length
+    });
+
     res.json({
       success: true,
       ...result
     });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    Logger.error(`[${requestId}] Failed to list sub-accounts`, {
+      error: errorMessage,
+      stack: error instanceof Error ? error.stack : undefined
+    });
     res.status(500).json({ success: false, error: errorMessage });
   }
 });
 
 // Delete sub-account
-app.delete('/api/sub-accounts/:openid', async (req, res) => {
+app.delete('/api/sub-accounts/:openid', async (req: Request, res: Response) => {
   try {
     const { openid } = req.params;
-    
+
     await imouClient.subAccountManager.deleteSubAccount({ openid });
-    
+
     res.json({
       success: true,
       message: 'Sub-account deleted successfully'
@@ -422,12 +613,12 @@ app.delete('/api/sub-accounts/:openid', async (req, res) => {
 });
 
 // Get sub-account token
-app.post('/api/sub-accounts/:openid/token', async (req, res) => {
+app.post('/api/sub-accounts/:openid/token', async (req: Request, res: Response) => {
   try {
     const { openid } = req.params;
-    
+
     const result = await imouClient.subAccountManager.getSubAccountToken({ openid });
-    
+
     res.json({
       success: true,
       accessToken: result.accessToken,
@@ -440,12 +631,12 @@ app.post('/api/sub-accounts/:openid/token', async (req, res) => {
 });
 
 // Get openId by account
-app.get('/api/sub-accounts/by-account/:account', async (req, res) => {
+app.get('/api/sub-accounts/by-account/:account', async (req: Request, res: Response) => {
   try {
     const { account } = req.params;
-    
+
     const result = await imouClient.subAccountManager.getOpenIdByAccount({ account });
-    
+
     res.json({
       success: true,
       openid: result.openid
@@ -457,11 +648,11 @@ app.get('/api/sub-accounts/by-account/:account', async (req, res) => {
 });
 
 // Add permissions to sub-account
-app.post('/api/sub-accounts/:openid/permissions', async (req, res) => {
+app.post('/api/sub-accounts/:openid/permissions', async (req: Request, res: Response) => {
   try {
     const { openid } = req.params;
     const { policy } = req.body;
-    
+
     if (!policy) {
       return res.status(400).json({
         success: false,
@@ -470,7 +661,7 @@ app.post('/api/sub-accounts/:openid/permissions', async (req, res) => {
     }
 
     await imouClient.subAccountManager.addPolicy({ openid, policy });
-    
+
     res.json({
       success: true,
       message: 'Permissions added successfully'
@@ -482,12 +673,12 @@ app.post('/api/sub-accounts/:openid/permissions', async (req, res) => {
 });
 
 // Clear all permissions from sub-account
-app.delete('/api/sub-accounts/:openid/permissions', async (req, res) => {
+app.delete('/api/sub-accounts/:openid/permissions', async (req: Request, res: Response) => {
   try {
     const { openid } = req.params;
-    
+
     await imouClient.subAccountManager.clearPolicy({ openid });
-    
+
     res.json({
       success: true,
       message: 'All permissions cleared successfully'
@@ -499,17 +690,17 @@ app.delete('/api/sub-accounts/:openid/permissions', async (req, res) => {
 });
 
 // Query device permissions for sub-account
-app.get('/api/sub-accounts/:openid/devices/:deviceId/permissions', async (req, res) => {
+app.get('/api/sub-accounts/:openid/devices/:deviceId/permissions', async (req: Request, res: Response) => {
   try {
     const { openid, deviceId } = req.params;
     const { channelId } = req.query;
-    
+
     const result = await imouClient.subAccountManager.queryDevicePermission({
       openid,
       deviceId,
       ...(channelId && { channelId: channelId as string })
     });
-    
+
     res.json({
       success: true,
       permissions: result.permissions
@@ -521,17 +712,17 @@ app.get('/api/sub-accounts/:openid/devices/:deviceId/permissions', async (req, r
 });
 
 // Delete device permission from sub-account
-app.delete('/api/sub-accounts/:openid/devices/:deviceId/permissions', async (req, res) => {
+app.delete('/api/sub-accounts/:openid/devices/:deviceId/permissions', async (req: Request, res: Response) => {
   try {
     const { openid, deviceId } = req.params;
     const { channelId } = req.query;
-    
+
     await imouClient.subAccountManager.deleteDevicePermission({
       openid,
       deviceId,
       ...(channelId && { channelId: channelId as string })
     });
-    
+
     res.json({
       success: true,
       message: 'Device permission deleted successfully'
@@ -543,17 +734,17 @@ app.delete('/api/sub-accounts/:openid/devices/:deviceId/permissions', async (req
 });
 
 // List devices accessible by sub-account
-app.get('/api/sub-accounts/:openid/devices', async (req, res) => {
+app.get('/api/sub-accounts/:openid/devices', async (req: Request, res: Response) => {
   try {
     const { openid } = req.params;
     const { pageNo, pageSize } = req.query;
-    
+
     const result = await imouClient.subAccountManager.listSubAccountDevices({
       openid,
       pageNo: pageNo ? parseInt(pageNo as string) : 1,
       pageSize: pageSize ? parseInt(pageSize as string) : 10
     });
-    
+
     res.json({
       success: true,
       ...result
@@ -565,10 +756,10 @@ app.get('/api/sub-accounts/:openid/devices', async (req, res) => {
 });
 
 // Convenience endpoint: Create sub-account with device access
-app.post('/api/sub-accounts/with-device-access', async (req, res) => {
+app.post('/api/sub-accounts/with-device-access', async (req: Request, res: Response) => {
   try {
     const { account, deviceId, permissions = ['Real'], channelId } = req.body;
-    
+
     if (!account || !deviceId) {
       return res.status(400).json({
         success: false,
@@ -582,7 +773,7 @@ app.post('/api/sub-accounts/with-device-access', async (req, res) => {
       permissions,
       channelId
     );
-    
+
     res.json({
       success: true,
       openid: result.openid,
@@ -597,10 +788,10 @@ app.post('/api/sub-accounts/with-device-access', async (req, res) => {
 // === MESSAGE CALLBACK ENDPOINTS ===
 
 // Set message callback configuration
-app.post('/api/message-callback', async (req, res) => {
+app.post('/api/message-callback', async (req: Request, res: Response) => {
   try {
     const { status, callbackUrl, callbackFlag, basePush } = req.body;
-    
+
     if (!status) {
       return res.status(400).json({
         success: false,
@@ -614,7 +805,7 @@ app.post('/api/message-callback', async (req, res) => {
       callbackFlag,
       basePush
     });
-    
+
     res.json({
       success: true,
       message: 'Message callback configuration updated'
@@ -626,10 +817,10 @@ app.post('/api/message-callback', async (req, res) => {
 });
 
 // Get message callback configuration
-app.get('/api/message-callback', async (req, res) => {
+app.get('/api/message-callback', async (req: Request, res: Response) => {
   try {
     const callback = await imouClient.deviceManager.getMessageCallback();
-    
+
     res.json({
       success: true,
       callback
@@ -643,7 +834,7 @@ app.get('/api/message-callback', async (req, res) => {
 // === DEVICE SETTINGS ENDPOINTS ===
 
 // Get night vision mode
-app.get('/api/devices/:deviceId/channels/:channelId/night-vision', async (req, res) => {
+app.get('/api/devices/:deviceId/channels/:channelId/night-vision', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
 
@@ -660,13 +851,13 @@ app.get('/api/devices/:deviceId/channels/:channelId/night-vision', async (req, r
 });
 
 // Set night vision mode
-app.post('/api/devices/:deviceId/channels/:channelId/night-vision', async (req, res) => {
+app.post('/api/devices/:deviceId/channels/:channelId/night-vision', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const { mode } = req.body;
-    
+
     await imouClient.deviceManager.setDeviceNightVisionMode({ deviceId, channelId, mode });
-    
+
     res.json({
       success: true,
       message: 'Night vision mode updated'
@@ -678,13 +869,13 @@ app.post('/api/devices/:deviceId/channels/:channelId/night-vision', async (req, 
 });
 
 // Set motion detection status
-app.post('/api/devices/:deviceId/channels/:channelId/motion-detection', async (req, res) => {
+app.post('/api/devices/:deviceId/channels/:channelId/motion-detection', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const { enable } = req.body;
-    
+
     await imouClient.deviceManager.setAlarmStatus({ deviceId, channelId, enable });
-    
+
     res.json({
       success: true,
       message: 'Motion detection status updated'
@@ -696,11 +887,11 @@ app.post('/api/devices/:deviceId/channels/:channelId/motion-detection', async (r
 });
 
 // Get camera status
-app.get('/api/devices/:deviceId/channels/:channelId/camera-status', async (req, res) => {
+app.get('/api/devices/:deviceId/channels/:channelId/camera-status', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const status = await imouClient.deviceManager.getCameraStatus(deviceId, channelId);
-    
+
     res.json({
       success: true,
       status
@@ -712,13 +903,13 @@ app.get('/api/devices/:deviceId/channels/:channelId/camera-status', async (req, 
 });
 
 // Set camera status
-app.post('/api/devices/:deviceId/channels/:channelId/camera-status', async (req, res) => {
+app.post('/api/devices/:deviceId/channels/:channelId/camera-status', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const { enable } = req.body;
-    
+
     await imouClient.deviceManager.setCameraStatus({ deviceId, channelId, enable });
-    
+
     res.json({
       success: true,
       message: 'Camera status updated'
@@ -732,11 +923,11 @@ app.post('/api/devices/:deviceId/channels/:channelId/camera-status', async (req,
 // === ZOOM FOCUS ENDPOINTS ===
 
 // Get zoom focus
-app.get('/api/devices/:deviceId/zoom-focus', async (req, res) => {
+app.get('/api/devices/:deviceId/zoom-focus', async (req: Request, res: Response) => {
   try {
     const { deviceId } = req.params;
     const zoomFocus = await imouClient.deviceManager.getZoomFocus(deviceId);
-    
+
     res.json({
       success: true,
       zoomFocus
@@ -748,13 +939,13 @@ app.get('/api/devices/:deviceId/zoom-focus', async (req, res) => {
 });
 
 // Set zoom focus
-app.post('/api/devices/:deviceId/channels/:channelId/zoom-focus', async (req, res) => {
+app.post('/api/devices/:deviceId/channels/:channelId/zoom-focus', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const { zoomFocus } = req.body;
-    
+
     await imouClient.deviceManager.setZoomFocus({ deviceId, channelId, zoomFocus });
-    
+
     res.json({
       success: true,
       message: 'Zoom focus updated'
@@ -768,11 +959,11 @@ app.post('/api/devices/:deviceId/channels/:channelId/zoom-focus', async (req, re
 // === ALARM CONFIGURATION ENDPOINTS ===
 
 // Get alarm plan
-app.get('/api/devices/:deviceId/channels/:channelId/alarm-plan', async (req, res) => {
+app.get('/api/devices/:deviceId/channels/:channelId/alarm-plan', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const alarmPlan = await imouClient.deviceManager.getDeviceAlarmPlan(deviceId, channelId);
-    
+
     res.json({
       success: true,
       alarmPlan
@@ -784,13 +975,13 @@ app.get('/api/devices/:deviceId/channels/:channelId/alarm-plan', async (req, res
 });
 
 // Set alarm plan
-app.post('/api/devices/:deviceId/channels/:channelId/alarm-plan', async (req, res) => {
+app.post('/api/devices/:deviceId/channels/:channelId/alarm-plan', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const { rules } = req.body;
-    
+
     await imouClient.deviceManager.setDeviceAlarmPlan({ deviceId, channelId, rules });
-    
+
     res.json({
       success: true,
       message: 'Alarm plan updated'
@@ -802,11 +993,11 @@ app.post('/api/devices/:deviceId/channels/:channelId/alarm-plan', async (req, re
 });
 
 // Get alarm parameters
-app.get('/api/devices/:deviceId/channels/:channelId/alarm-param', async (req, res) => {
+app.get('/api/devices/:deviceId/channels/:channelId/alarm-param', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const alarmParam = await imouClient.deviceManager.getDeviceAlarmParam(deviceId, channelId);
-    
+
     res.json({
       success: true,
       alarmParam
@@ -818,13 +1009,13 @@ app.get('/api/devices/:deviceId/channels/:channelId/alarm-param', async (req, re
 });
 
 // Set alarm sensitivity
-app.post('/api/devices/:deviceId/channels/:channelId/alarm-sensitivity', async (req, res) => {
+app.post('/api/devices/:deviceId/channels/:channelId/alarm-sensitivity', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const { sensitive } = req.body;
-    
+
     await imouClient.deviceManager.setDeviceAlarmSensitivity({ deviceId, channelId, sensitive });
-    
+
     res.json({
       success: true,
       message: 'Alarm sensitivity updated'
@@ -838,11 +1029,11 @@ app.post('/api/devices/:deviceId/channels/:channelId/alarm-sensitivity', async (
 // === COLLECTION POINT ENDPOINTS ===
 
 // Get collection points
-app.get('/api/devices/:deviceId/channels/:channelId/collections', async (req, res) => {
+app.get('/api/devices/:deviceId/channels/:channelId/collections', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const collections = await imouClient.deviceManager.getCollection(deviceId, channelId);
-    
+
     res.json({
       success: true,
       collections
@@ -854,13 +1045,13 @@ app.get('/api/devices/:deviceId/channels/:channelId/collections', async (req, re
 });
 
 // Set collection point
-app.post('/api/devices/:deviceId/channels/:channelId/collections', async (req, res) => {
+app.post('/api/devices/:deviceId/channels/:channelId/collections', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const { name } = req.body;
-    
+
     await imouClient.deviceManager.setCollection({ deviceId, channelId, name });
-    
+
     res.json({
       success: true,
       message: 'Collection point created'
@@ -874,11 +1065,11 @@ app.post('/api/devices/:deviceId/channels/:channelId/collections', async (req, r
 // === WIFI CONFIGURATION ENDPOINTS ===
 
 // Get WiFi networks around device
-app.get('/api/devices/:deviceId/wifi-around', async (req, res) => {
+app.get('/api/devices/:deviceId/wifi-around', async (req: Request, res: Response) => {
   try {
     const { deviceId } = req.params;
     const wifiNetworks = await imouClient.deviceManager.getWiFiAround(deviceId);
-    
+
     res.json({
       success: true,
       wifiNetworks
@@ -890,7 +1081,7 @@ app.get('/api/devices/:deviceId/wifi-around', async (req, res) => {
 });
 
 // Set night vision mode
-app.post('/api/devices/:deviceId/channels/:channelId/night-vision', async (req, res) => {
+app.post('/api/devices/:deviceId/channels/:channelId/night-vision', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const { mode } = req.body;
@@ -909,7 +1100,7 @@ app.post('/api/devices/:deviceId/channels/:channelId/night-vision', async (req, 
 });
 
 // Get motion detection status
-app.get('/api/devices/:deviceId/channels/:channelId/motion-detection', async (req, res) => {
+app.get('/api/devices/:deviceId/channels/:channelId/motion-detection', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
 
@@ -930,7 +1121,7 @@ app.get('/api/devices/:deviceId/channels/:channelId/motion-detection', async (re
 });
 
 // Set motion detection
-app.post('/api/devices/:deviceId/channels/:channelId/motion-detection', async (req, res) => {
+app.post('/api/devices/:deviceId/channels/:channelId/motion-detection', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const { enabled } = req.body;
@@ -952,7 +1143,7 @@ app.post('/api/devices/:deviceId/channels/:channelId/motion-detection', async (r
 // === DEVICE ENDPOINTS ===
 
 // Add/Bind device to account
-app.post('/api/devices/add', async (req, res) => {
+app.post('/api/devices/add', async (req: Request, res: Response) => {
   try {
     const { deviceId, password, securityCode } = req.body;
 
@@ -1014,7 +1205,7 @@ app.post('/api/devices/add', async (req, res) => {
 });
 
 // Remove/Unbind device from account
-app.delete('/api/devices/:deviceId', async (req, res) => {
+app.delete('/api/devices/:deviceId', async (req: Request, res: Response) => {
   try {
     const { deviceId } = req.params;
 
@@ -1043,7 +1234,7 @@ app.delete('/api/devices/:deviceId', async (req, res) => {
 });
 
 // Check device binding status
-app.get('/api/devices/:deviceId/binding-status', async (req, res) => {
+app.get('/api/devices/:deviceId/binding-status', async (req: Request, res: Response) => {
   try {
     const { deviceId } = req.params;
     const result = await imouClient.deviceManager.checkDeviceBinding(deviceId);
@@ -1063,9 +1254,18 @@ app.get('/api/devices/:deviceId/binding-status', async (req, res) => {
 });
 
 // Get all devices
-app.get('/api/devices', async (req, res) => {
+app.get('/api/devices', async (req: RequestWithId, res: Response) => {
+  const requestId = req.requestId;
+
   try {
+    Logger.info(`[${requestId}] Fetching all devices from Imou API`);
     const devices = await imouClient.deviceManager.getDevices();
+
+    Logger.info(`[${requestId}] Successfully retrieved ${devices.length} devices`, {
+      deviceCount: devices.length,
+      deviceIds: devices.map(d => d.deviceId)
+    });
+
     res.json({
       success: true,
       count: devices.length,
@@ -1086,12 +1286,16 @@ app.get('/api/devices', async (req, res) => {
     });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    Logger.error(`[${requestId}] Failed to fetch devices`, {
+      error: errorMessage,
+      stack: error instanceof Error ? error.stack : undefined
+    });
     res.status(500).json({ success: false, error: errorMessage });
   }
 });
 
 // Get device details
-app.get('/api/devices/:deviceId', async (req, res) => {
+app.get('/api/devices/:deviceId', async (req: Request, res: Response) => {
   try {
     const { deviceId } = req.params;
     const devices = await imouClient.deviceManager.getDevices();
@@ -1121,7 +1325,7 @@ app.get('/api/devices/:deviceId', async (req, res) => {
 // === RECORDING ENDPOINTS ===
 
 // Get recordings for a device
-app.get('/api/devices/:deviceId/channels/:channelId/recordings', async (req, res) => {
+app.get('/api/devices/:deviceId/channels/:channelId/recordings', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const { beginTime, endTime, type = 'local', limit = '10' } = req.query;
@@ -1164,7 +1368,7 @@ app.get('/api/devices/:deviceId/channels/:channelId/recordings', async (req, res
 });
 
 // Download and save recording to local storage
-app.post('/api/devices/:deviceId/channels/:channelId/recordings/:recordId/download', async (req, res) => {
+app.post('/api/devices/:deviceId/channels/:channelId/recordings/:recordId/download', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId, recordId } = req.params;
     const { filename } = req.body;
@@ -1212,7 +1416,7 @@ app.post('/api/devices/:deviceId/channels/:channelId/recordings/:recordId/downlo
 });
 
 // Batch download recordings
-app.post('/api/devices/:deviceId/channels/:channelId/recordings/batch-download', async (req, res) => {
+app.post('/api/devices/:deviceId/channels/:channelId/recordings/batch-download', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const { beginTime, endTime, type = 'local', maxRecordings = 10 } = req.body;
@@ -1308,7 +1512,7 @@ app.post('/api/devices/:deviceId/channels/:channelId/recordings/batch-download',
 // === SNAPSHOT ENDPOINTS ===
 
 // Take and save snapshot
-app.post('/api/devices/:deviceId/channels/:channelId/snapshot', async (req, res) => {
+app.post('/api/devices/:deviceId/channels/:channelId/snapshot', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const { filename } = req.body;
@@ -1361,7 +1565,7 @@ app.post('/api/devices/:deviceId/channels/:channelId/snapshot', async (req, res)
 // === LIVE STREAMING ENDPOINTS ===
 
 // Create live stream
-app.post('/api/devices/:deviceId/channels/:channelId/live-stream', async (req, res) => {
+app.post('/api/devices/:deviceId/channels/:channelId/live-stream', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
     const { streamId = 0, schedule } = req.body;
@@ -1397,7 +1601,7 @@ app.post('/api/devices/:deviceId/channels/:channelId/live-stream', async (req, r
 });
 
 // Get live streams for device
-app.get('/api/devices/:deviceId/channels/:channelId/live-streams', async (req, res) => {
+app.get('/api/devices/:deviceId/channels/:channelId/live-streams', async (req: Request, res: Response) => {
   try {
     const { deviceId, channelId } = req.params;
 
@@ -1417,7 +1621,7 @@ app.get('/api/devices/:deviceId/channels/:channelId/live-streams', async (req, r
 // === STORAGE MANAGEMENT ENDPOINTS ===
 
 // Get local storage info
-app.get('/api/storage/local', async (req, res) => {
+app.get('/api/storage/local', async (req: Request, res: Response) => {
   try {
     const stats: {
       recordingsDirectory: string;
@@ -1496,22 +1700,89 @@ app.get('/api/storage/local', async (req, res) => {
   }
 });
 
-// Health check endpoint
-app.get('/api/health', async (req, res) => {
+// Health check endpoint with detailed system information
+app.get('/api/health', async (req: Request, res: Response) => {
+  const startTime = Date.now();
+
   try {
     await initializeClient();
-    res.json({
+
+    const healthData = {
       success: true,
       status: 'healthy',
-      imouClientInitialized: clientInitialized,
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
+      uptime: process.uptime(),
+      system: {
+        nodeVersion: process.version,
+        platform: process.platform,
+        arch: process.arch,
+        pid: process.pid,
+        memory: process.memoryUsage(),
+        cpuUsage: process.cpuUsage()
+      },
+      imou: {
+        clientInitialized: clientInitialized,
+        appIdConfigured: !!process.env.IMOU_APP_ID,
+        appSecretConfigured: !!process.env.IMOU_APP_SECRET
+      },
+      directories: {
+        recordings: RECORDINGS_DIR,
+        snapshots: SNAPSHOTS_DIR,
+        logs: LOGS_DIR
+      },
+      responseTime: Date.now() - startTime
+    };
+
+    logEndpointSuccess(req, 'Health Check', {
+      responseTime: healthData.responseTime,
+      uptime: healthData.uptime
     });
+
+    res.json(healthData);
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    res.status(500).json({
+    const healthData = {
       success: false,
       status: 'unhealthy',
-      error: errorMessage
+      timestamp: new Date().toISOString(),
+      error: errorMessage,
+      responseTime: Date.now() - startTime
+    };
+
+    handleEndpointError(req, res, error, 'Health check failed', { responseTime: healthData.responseTime });
+  }
+});
+
+// Logging configuration endpoint
+app.get('/api/logs/config', (req: Request, res: Response) => {
+  res.json({
+    success: true,
+    config: {
+      debugEnabled: process.env.DEBUG === 'true',
+      logFile: Logger['logFile'],
+      logsDirectory: LOGS_DIR
+    }
+  });
+});
+
+app.post('/api/logs/config', (req: Request, res: Response) => {
+  const { debug } = req.body;
+
+  if (typeof debug === 'boolean') {
+    process.env.DEBUG = debug.toString();
+    Logger.info('Debug logging configuration changed', { debug, changedBy: req.ip });
+
+    res.json({
+      success: true,
+      message: `Debug logging ${debug ? 'enabled' : 'disabled'}`,
+      config: {
+        debugEnabled: debug
+      }
+    });
+  } else {
+    res.status(400).json({
+      success: false,
+      error: 'Invalid debug value. Must be boolean.'
     });
   }
 });
@@ -1520,11 +1791,31 @@ app.get('/api/health', async (req, res) => {
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, () => {
+  // Log startup information
+  Logger.info('Imou Recording Server started', {
+    port: PORT,
+    nodeVersion: process.version,
+    platform: process.platform,
+    arch: process.arch,
+    pid: process.pid,
+    recordingsDir: RECORDINGS_DIR,
+    snapshotsDir: SNAPSHOTS_DIR,
+    logsDir: LOGS_DIR,
+    environment: {
+      appId: process.env.IMOU_APP_ID ? 'configured' : 'missing',
+      appSecret: process.env.IMOU_APP_SECRET ? 'configured' : 'missing',
+      debug: process.env.DEBUG || 'false'
+    }
+  });
+
   console.log(`🚀 Imou Recording Server running on port ${PORT}`);
   console.log(`📁 Recordings directory: ${RECORDINGS_DIR}`);
   console.log(`📸 Snapshots directory: ${SNAPSHOTS_DIR}`);
+  console.log(`📝 Logs directory: ${LOGS_DIR}`);
   console.log('\n📋 Available endpoints:');
   console.log('  GET  /api/health - Health check');
+  console.log('  GET  /api/logs/config - Get logging configuration');
+  console.log('  POST /api/logs/config - Update logging configuration');
   console.log('  GET  /api/devices - List all devices');
   console.log('  POST /api/devices/add - Add/bind device');
   console.log('  DELETE /api/devices/:deviceId - Remove/unbind device');
@@ -1575,6 +1866,41 @@ app.listen(PORT, () => {
   console.log('  POST /api/devices/:deviceId/channels/:channelId/live-stream - Create live stream');
   console.log('  GET  /api/devices/:deviceId/channels/:channelId/live-streams - Get live streams');
   console.log('  GET  /api/storage/local - Get local storage info');
+});
+
+// Process error handling
+process.on('uncaughtException', (error) => {
+  Logger.error('Uncaught Exception', {
+    error: error.message,
+    stack: error.stack,
+    pid: process.pid
+  });
+  console.error('💥 Uncaught Exception:', error);
+  process.exit(1);
+});
+
+process.on('unhandledRejection', (reason, promise) => {
+  Logger.error('Unhandled Rejection', {
+    reason: reason instanceof Error ? reason.message : String(reason),
+    stack: reason instanceof Error ? reason.stack : undefined,
+    promise: promise.toString(),
+    pid: process.pid
+  });
+  console.error('💥 Unhandled Rejection at:', promise, 'reason:', reason);
+  process.exit(1);
+});
+
+// Graceful shutdown
+process.on('SIGTERM', () => {
+  Logger.info('SIGTERM received, shutting down gracefully', { pid: process.pid });
+  console.log('👋 SIGTERM received, shutting down gracefully...');
+  process.exit(0);
+});
+
+process.on('SIGINT', () => {
+  Logger.info('SIGINT received, shutting down gracefully', { pid: process.pid });
+  console.log('👋 SIGINT received, shutting down gracefully...');
+  process.exit(0);
 });
 
 export default app;
