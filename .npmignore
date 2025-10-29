@@ -1,0 +1,41 @@
+# Source files
+src/
+examples/
+logs/
+recordings/
+snapshots/
+
+# Development files
+.env
+.env.example
+*.log
+.DS_Store
+setup.md
+start.sh
+test-recording.sh
+
+# Test files
+**/*.test.ts
+**/*.test.js
+jest.config.js
+
+# Development dependencies
+node_modules/
+.git/
+
+# Documentation (keep README.md)
+ARCHITECTURE.md
+CHANGELOG.md
+DEVICE_MANAGEMENT.md
+FEATURES.md
+IMPLEMENTATION_SUMMARY.md
+SUB_ACCOUNT_FIXES.md
+SUB_ACCOUNT_IMPLEMENTATION.md
+
+# Build artifacts we don't need
+*.tsbuildinfo
+coverage/
+
+# IDE files
+.vscode/
+.idea/

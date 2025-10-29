@@ -10,6 +10,7 @@
     "test": "jest",
     "lint": "eslint src/**/*.ts",
     "format": "prettier --write src/**/*.ts",
+    "prepublishOnly": "npm run build",
     "example:basic": "ts-node examples/basic-usage.ts",
     "example:iot": "ts-node examples/iot-device-control.ts",
     "example:comprehensive": "ts-node examples/comprehensive-usage.ts",
@@ -48,6 +49,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/your-username/imou-typescript-client"
+    "url": "https://github.com/yohannesTz/imou-typescript-client"
+  },
+  "files": [
+    "dist/**/*",
+    "README.md",
+    "QUICKSTART.md"
+  ],
+  "engines": {
+    "node": ">=14.0.0"
   }
 }
